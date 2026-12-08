@@ -22,9 +22,9 @@ import { SITE } from '../../config'
  * recusa gravar sem token. A tela de login é só a porta de entrada.
  */
 const tabs = [
-  { to: 'personagens', label: 'Personagens' },
-  { to: 'demos', label: 'Demos' },
-  { to: 'planos', label: 'Planos' },
+  { to: '/admin/personagens', label: 'Personagens' },
+  { to: '/admin/demos', label: 'Demos' },
+  { to: '/admin/planos', label: 'Planos' },
 ]
 
 export default function AdminLayout() {
@@ -74,7 +74,10 @@ export default function AdminLayout() {
 
       <main className="mx-auto max-w-6xl px-6 py-10 md:px-10">
         <Routes>
-          <Route index element={<Navigate to="personagens" replace />} />
+          {/* caminhos ABSOLUTOS (/admin/...): no React Router 7, um link relativo
+              dentro de uma rota com "*" é somado ao endereço atual, e cada
+              clique empilhava /personagens/planos/demos... */}
+          <Route index element={<Navigate to="/admin/personagens" replace />} />
           <Route path="personagens" element={<CharactersAdmin />} />
           <Route path="demos" element={<DemosAdmin />} />
           <Route path="planos" element={<PlansAdmin />} />
