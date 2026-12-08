@@ -37,35 +37,37 @@ export function createCrudRouter(repo, { required = [], rule = () => null } = {}
     return tooLong(body) ?? rule(body)
   }
 
-  router.get('/', (req, res) => {
-    res.json(repo.list(req.query))
+  // async/await: o repositório agora devolve Promises (o banco pode estar
+  // na nuvem). O Express 5 pega sozinho os erros de funções async.
+  router.get('/', async (req, res) => {
+    res.json(await repo.list(req.query))
   })
 
-  router.get('/:id', (req, res) => {
-    const item = repo.get(req.params.id)
+  router.get('/:id', async (req, res) => {
+    const item = await repo.get(req.params.id)
     if (!item) return res.status(404).json({ error: 'Não encontrado' })
     res.json(item)
   })
 
-  router.post('/', requireAdmin, (req, res) => {
+  router.post('/', requireAdmin, async (req, res) => {
     const erro = validate(req.body, { partial: false })
     if (erro) return res.status(400).json({ error: erro })
-    if (req.body.id && repo.get(req.body.id)) {
+    if (req.body.id && (await repo.get(req.body.id))) {
       return res.status(409).json({ error: `Já existe um registro com id "${req.body.id}"` })
     }
-    res.status(201).json(repo.create(req.body))
+    res.status(201).json(await repo.create(req.body))
   })
 
-  router.patch('/:id', requireAdmin, (req, res) => {
+  router.patch('/:id', requireAdmin, async (req, res) => {
     const erro = validate(req.body, { partial: true })
     if (erro) return res.status(400).json({ error: erro })
-    const item = repo.update(req.params.id, req.body)
+    const item = await repo.update(req.params.id, req.body)
     if (!item) return res.status(404).json({ error: 'Não encontrado' })
     res.json(item)
   })
 
-  router.delete('/:id', requireAdmin, (req, res) => {
-    if (!repo.remove(req.params.id)) return res.status(404).json({ error: 'Não encontrado' })
+  router.delete('/:id', requireAdmin, async (req, res) => {
+    if (!(await repo.remove(req.params.id))) return res.status(404).json({ error: 'Não encontrado' })
     res.status(204).end()
   })
 

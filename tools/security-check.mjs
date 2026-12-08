@@ -164,25 +164,31 @@ if (!existsSync(path.join(ROOT, 'server/.env'))) {
 // =====================================================================
 secao('4. API (server/src)')
 // =====================================================================
-const idx = ler('server/src/index.js') ?? ''
+// app.js = a API (usada no PC e na Netlify); index.js antigo como reserva
+const idx = ler('server/src/app.js') ?? ler('server/src/index.js') ?? ''
 const crud = ler('server/src/routes/createCrudRouter.js') ?? ''
 const auth = ler('server/src/auth.js') ?? ''
+const senha = (ler('server/src/password.js') ?? '') + auth
 
 const checar = (cond, bom, ruim, dica) => (cond ? ok(bom) : fail(ruim, dica))
 for (const verbo of ['post', 'patch', 'delete']) {
   checar(new RegExp(`router\\.${verbo}\\([^)]*requireAdmin`).test(crud), `${verbo.toUpperCase()} exige login (requireAdmin)`, `${verbo.toUpperCase()} sem requireAdmin no createCrudRouter`, 'qualquer pessoa poderia alterar os dados')
 }
-checar(/\/api\/reset['"],\s*requireAdmin/.test(idx), '/api/reset exige login', '/api/reset sem requireAdmin', 'qualquer pessoa poderia apagar o banco')
-checar(/timingSafeEqual/.test(auth) && /scrypt/.test(auth), 'Senha conferida com scrypt + comparação em tempo constante', 'auth.js sem scrypt/timingSafeEqual')
+checar(/(api|app)\.post\(['"](\/api)?\/reset['"],\s*requireAdmin/.test(idx), '/api/reset exige login', '/api/reset sem requireAdmin', 'qualquer pessoa poderia apagar o banco')
+checar(/timingSafeEqual/.test(senha) && /scrypt/.test(senha), 'Senha conferida com scrypt + comparação em tempo constante', 'auth.js sem scrypt/timingSafeEqual')
 checar(/MAX_ERROS|429/.test(auth), 'Limite de tentativas de login (anti força bruta)', 'Login sem limite de tentativas')
+checar(/login_attempts/.test(auth), 'Tentativas de login guardadas no banco (valem entre funções da Netlify)', 'Tentativas de login só na memória', 'na Netlify cada função tem a própria memória: o bloqueio não funcionaria')
 checar(/disable\(['"]x-powered-by['"]\)/.test(idx), 'X-Powered-By desligado', 'X-Powered-By ligado', "app.disable('x-powered-by')")
 checar(/express\.json\(\{\s*limit/.test(idx), 'Tamanho do corpo JSON limitado', 'express.json sem limit', "express.json({ limit: '100kb' })")
 checar(/securityHeaders/.test(idx), 'Cabeçalhos de segurança na API', 'API sem cabeçalhos de segurança')
 checar(/checkConfig\(\)/.test(idx), 'Produção não sobe com configuração insegura (checkConfig)', 'Sem checkConfig() no início do servidor')
 checar(!/cors\(\s*\)/.test(idx) && !/origin:\s*['"]\*['"]/.test(idx), 'CORS restrito a CORS_ORIGIN', 'CORS liberado para qualquer site', 'use cors({ origin: config.corsOrigins })')
 checar(/isSafeUrl/.test(ler('server/src/security.js') ?? ''), 'Links (url, ctaHref) validados contra javascript:', 'Links do banco sem validação')
-const sqlColado = (ler('server/src/repositories/createRepository.js') ?? '').match(/prepare\(`[^`]*\$\{(?!table|where|allColumns|columns)[^}]+\}/g)
-sqlColado ? warn(`Interpolação suspeita em SQL: ${sqlColado[0].slice(0, 60)}...`, 'valores sempre por parâmetro (@campo)') : ok('SQL só com parâmetros (sem valores colados na string)')
+// SQL com ${...} só pode interpolar nomes fixos (tabela, colunas), nunca valores
+const repoTxt = ler('server/src/repositories/createRepository.js') ?? ''
+const sqlColado = repoTxt.match(/`(SELECT|INSERT|UPDATE|DELETE)[^`]*\$\{(?!table|where|allColumns|columns|quote)[^}]+\}/g)
+if (sqlColado) warn(`Interpolação suspeita em SQL: ${sqlColado[0].slice(0, 60)}...`, 'valores sempre por parâmetro (:campo)')
+else ok('SQL só com parâmetros (sem valores colados na string)')
 
 // =====================================================================
 secao('5. Front-end (client)')
@@ -217,24 +223,28 @@ const auth_front = ler('client/src/services/auth.js') ?? ''
 checar(/sessionStorage/.test(auth_front) && !/localStorage\.setItem\([^)]*token/i.test(auth_front), 'Token do admin no sessionStorage (some ao fechar a aba)', 'Token do admin fora do sessionStorage')
 
 // =====================================================================
-secao('6. Deploy na Vercel')
+secao('6. Deploy na Netlify')
 // =====================================================================
-const vercelTxt = ler('client/vercel.json')
-if (!vercelTxt) {
-  fail('client/vercel.json não existe', 'sem ele, /admin e /servico/... dão 404 e o site fica sem cabeçalhos de segurança')
+const toml = ler('netlify.toml')
+if (!toml) {
+  fail('netlify.toml não existe', 'sem ele a Netlify não sabe montar o site nem a API')
 } else {
-  const v = JSON.parse(vercelTxt)
-  const headers = Object.fromEntries((v.headers ?? []).flatMap((h) => h.headers).map((h) => [h.key.toLowerCase(), h.value]))
-  checar(v.rewrites?.some((r) => r.destination === '/index.html'), 'Rewrite SPA (rotas do React funcionam ao recarregar)', 'Falta rewrite para /index.html')
-  checar(!!headers['content-security-policy'], 'Content-Security-Policy configurada', 'Sem Content-Security-Policy')
-  if (headers['content-security-policy']) {
-    const csp = headers['content-security-policy']
+  // leitura simples do TOML: só o que precisamos conferir
+  const valor = (chave) => new RegExp(`^\\s*${chave}\\s*=\\s*"([^"]*)"`, 'mi').exec(toml)?.[1] ?? ''
+  const csp = valor('Content-Security-Policy')
+  checar(/from\s*=\s*"\/api\/\*"[\s\S]*?to\s*=\s*"\/\.netlify\/functions\/api\/:splat"/.test(toml), '/api/* vai para a função da API', 'Falta o redirect de /api/* para a função')
+  checar(/to\s*=\s*"\/index\.html"/.test(toml), 'Rotas do React funcionam ao recarregar (redirect para /index.html)', 'Falta o redirect SPA para /index.html')
+  checar(/included_files[^\n]*schema\.sql/.test(toml), 'schema.sql vai junto com a função', 'schema.sql fora da função', 'included_files = ["server/src/schema.sql"]')
+  checar(!!csp, 'Content-Security-Policy configurada', 'Sem Content-Security-Policy')
+  if (csp) {
     checar(/object-src 'none'/.test(csp) && /base-uri 'self'/.test(csp) && /frame-ancestors/.test(csp), "CSP com object-src 'none', base-uri e frame-ancestors", 'CSP incompleta')
     if (/'unsafe-eval'/.test(csp)) warn("CSP permite 'unsafe-eval'")
   }
-  checar(!!headers['x-content-type-options'], 'X-Content-Type-Options: nosniff', 'Sem X-Content-Type-Options')
-  checar(!!headers['x-frame-options'] || /frame-ancestors/.test(headers['content-security-policy'] ?? ''), 'Proteção contra clickjacking (X-Frame-Options)', 'Sem X-Frame-Options')
-  checar(!!headers['strict-transport-security'], 'HSTS (só HTTPS)', 'Sem Strict-Transport-Security')
+  checar(!!valor('X-Content-Type-Options'), 'X-Content-Type-Options: nosniff', 'Sem X-Content-Type-Options')
+  checar(!!valor('X-Frame-Options') || /frame-ancestors/.test(csp), 'Proteção contra clickjacking (X-Frame-Options)', 'Sem X-Frame-Options')
+  checar(!!valor('Strict-Transport-Security'), 'HSTS (só HTTPS)', 'Sem Strict-Transport-Security')
+  if (/(PASSWORD|SECRET|TOKEN|HASH)\s*=/.test(toml)) fail('netlify.toml tem um segredo', 'segredos vão no painel da Netlify (Environment variables), não no arquivo')
+  else ok('Nenhum segredo no netlify.toml')
 }
 const vite = ler('client/vite.config.js') ?? ''
 if (/sourcemap:\s*true/.test(vite)) warn('Build publica sourcemaps (código-fonte legível)', 'sourcemap: false')

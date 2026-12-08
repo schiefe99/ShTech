@@ -6,3 +6,6 @@ dist/
 *.db-shm
 *.db-wal
 .DS_Store
+
+# pasta que a Netlify cria ao testar no seu PC
+.netlify/

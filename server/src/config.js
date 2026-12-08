@@ -4,7 +4,7 @@
  * para o GitHub.
  *
  *   No seu PC  → arquivo server/.env (está no .gitignore)
- *   Em produção → painel do Render/Railway → "Environment"
+ *   Em produção → painel da Netlify → Site configuration → Environment variables
  *
  * Modelo de todas as variáveis: server/.env.example
  */
@@ -18,8 +18,13 @@ try {
 
 const env = process.env
 
+// rodando como função da Netlify (AWS Lambda por baixo)?
+const naNetlify = Boolean(env.AWS_LAMBDA_FUNCTION_NAME || env.NETLIFY)
+
 export const config = {
-  isProd: env.NODE_ENV === 'production',
+  naNetlify,
+  // na Netlify é sempre produção, mesmo sem NODE_ENV
+  isProd: env.NODE_ENV === 'production' || naNetlify,
   port: Number(env.PORT ?? 3001),
 
   // hash da senha do admin (gerado por: npm run hash-senha)
@@ -32,7 +37,7 @@ export const config = {
   sessionHours: Number(env.SESSION_HOURS ?? 8),
 
   // endereços do front que podem chamar a API, separados por vírgula
-  // ex.: https://shtech.vercel.app,https://www.shtech.com.br
+  // ex.: https://shtech.netlify.app,https://www.shtech.com.br
   corsOrigins: (env.CORS_ORIGIN ?? 'http://localhost:5173')
     .split(',')
     .map((s) => s.trim())
@@ -54,6 +59,9 @@ export function checkConfig() {
   if (config.sessionSecret.length < 32) {
     problemas.push('SESSION_SECRET ausente ou curto (mínimo 32 caracteres) → rode: npm run hash-senha')
   }
+  if (config.isProd && !env.TURSO_DATABASE_URL) {
+    problemas.push('TURSO_DATABASE_URL ausente → em produção o banco precisa estar no Turso')
+  }
   if (config.corsOrigins.includes('*')) {
     problemas.push('CORS_ORIGIN não pode ser "*" (qualquer site poderia chamar a API)')
   }
@@ -61,8 +69,10 @@ export function checkConfig() {
   if (problemas.length === 0) return
   const msg = problemas.map((p) => `  • ${p}`).join('\n')
   if (config.isProd) {
-    console.error(`\n✖ Configuração insegura, servidor não vai subir:\n${msg}\n`)
+    console.error(`\n✖ Configuração insegura, a API não vai funcionar:\n${msg}\n`)
+    // na Netlify não dá para "desligar o servidor": a função responde erro
+    if (naNetlify) throw new Error('Configuração insegura: veja os logs da função')
     process.exit(1)
   }
-  console.warn(`\n⚠ Atenção (em produção isso impede o servidor de subir):\n${msg}\n  O login do admin fica DESLIGADO até corrigir.\n`)
+  console.warn(`\n⚠ Atenção (em produção isso impede a API de funcionar):\n${msg}\n  O login do admin fica DESLIGADO até corrigir.\n`)
 }

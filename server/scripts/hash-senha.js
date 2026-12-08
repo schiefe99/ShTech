@@ -16,7 +16,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { hashPassword } from '../src/auth.js'
+import { hashPassword } from '../src/password.js'
 
 const ENV_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.env')
 

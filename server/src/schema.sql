@@ -8,6 +8,11 @@
 --
 -- Listas e objetos (benefits, features, limits) são guardados como
 -- texto JSON. Booleanos viram 0/1 (o SQLite não tem tipo boolean).
+--
+-- As FOREIGN KEYS ficam documentadas aqui, mas quem garante a ligação
+-- é o código (repositories/index.js): no Turso cada consulta pode ir
+-- por uma conexão nova, e o SQLite só respeita FOREIGN KEY quando a
+-- própria conexão liga "PRAGMA foreign_keys = ON".
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS characters (
@@ -69,3 +74,12 @@ CREATE TABLE IF NOT EXISTS plans (
 -- Índices: deixam rápido o "WHERE characterId = ?"
 CREATE INDEX IF NOT EXISTS idx_lines_character ON lines(characterId);
 CREATE INDEX IF NOT EXISTS idx_demos_character ON demos(characterId);
+
+-- Tentativas de login erradas por IP (limite contra força bruta).
+-- Fica no banco, e não na memória, porque na Netlify cada acesso pode
+-- cair numa "cópia" diferente da função: a memória não é compartilhada.
+CREATE TABLE IF NOT EXISTS login_attempts (
+  ip     TEXT PRIMARY KEY,
+  erros  INTEGER NOT NULL DEFAULT 0,
+  desde  INTEGER NOT NULL           -- quando começou a contagem (ms)
+);

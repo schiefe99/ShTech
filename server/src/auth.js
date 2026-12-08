@@ -1,9 +1,8 @@
-import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
-import { promisify } from 'node:util'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { Router } from 'express'
 import { config } from './config.js'
-
-const scryptAsync = promisify(scrypt)
+import { one, run } from './db.js'
+import { verifyPassword } from './password.js'
 
 /**
  * AUTENTICAÇÃO DO ADMIN
@@ -23,26 +22,8 @@ const scryptAsync = promisify(scrypt)
  *    Se alguém alterar o token, a assinatura não bate e ele é recusado.
  */
 
-// custo do scrypt: N = 2^15 (~50ms por tentativa, ~32 MB de memória)
-const SCRYPT = { N: 2 ** 15, r: 8, p: 1, keylen: 64 }
-const scryptOpts = (N, r, p) => ({ N, r, p, maxmem: 128 * N * r * 2 })
-
-/** senha em texto → hash para guardar (usado pelo npm run hash-senha) */
-export async function hashPassword(senha) {
-  const salt = randomBytes(16)
-  const hash = await scryptAsync(senha, salt, SCRYPT.keylen, scryptOpts(SCRYPT.N, SCRYPT.r, SCRYPT.p))
-  return ['scrypt', SCRYPT.N, SCRYPT.r, SCRYPT.p, salt.toString('base64'), hash.toString('base64')].join('$')
-}
-
-/** confere a senha digitada com o hash guardado */
-export async function verifyPassword(senha, guardado) {
-  const [alg, N, r, p, saltB64, hashB64] = String(guardado).split('$')
-  if (alg !== 'scrypt' || !saltB64 || !hashB64) return false
-  const esperado = Buffer.from(hashB64, 'base64')
-  const calculado = await scryptAsync(String(senha), Buffer.from(saltB64, 'base64'), esperado.length, scryptOpts(+N, +r, +p))
-  // timingSafeEqual: compara SEMPRE no mesmo tempo (não vaza "quantas letras acertou")
-  return calculado.length === esperado.length && timingSafeEqual(calculado, esperado)
-}
+// hashPassword e verifyPassword moram em password.js
+export { hashPassword, verifyPassword } from './password.js'
 
 // ---------- token assinado ----------
 
@@ -81,35 +62,47 @@ export function requireAdmin(req, res, next) {
 /**
  * Guarda, por IP, quantas vezes a senha foi errada. Depois de MAX erros
  * em JANELA minutos, o IP fica bloqueado até a janela passar.
- * Fica na memória: reiniciar o servidor zera (suficiente para 1 admin).
+ *
+ * Fica no BANCO (tabela login_attempts), não na memória: na Netlify cada
+ * acesso pode cair numa cópia diferente da função, e uma contagem em
+ * memória zeraria a cada cópia (o bloqueio não funcionaria).
  */
 const MAX_ERROS = 5
 const JANELA_MS = 15 * 60_000
-const tentativas = new Map() // ip → { erros, desde }
 
-function bloqueado(ip) {
-  const t = tentativas.get(ip)
+/** minutos que faltam de bloqueio (0 = liberado) */
+async function bloqueado(ip) {
+  const t = await one('SELECT erros, desde FROM login_attempts WHERE ip = ?', [ip])
   if (!t) return 0
   if (Date.now() - t.desde > JANELA_MS) {
-    tentativas.delete(ip)
+    await run('DELETE FROM login_attempts WHERE ip = ?', [ip])
     return 0
   }
   return t.erros >= MAX_ERROS ? Math.ceil((t.desde + JANELA_MS - Date.now()) / 60_000) : 0
 }
 
+/** soma 1 erro (cria a linha na 1ª vez: "upsert") */
 function registraErro(ip) {
-  const t = tentativas.get(ip) ?? { erros: 0, desde: Date.now() }
-  t.erros += 1
-  tentativas.set(ip, t)
+  return run(
+    `INSERT INTO login_attempts (ip, erros, desde) VALUES (?, 1, ?)
+     ON CONFLICT(ip) DO UPDATE SET erros = erros + 1`,
+    [ip, Date.now()]
+  )
 }
+
+/**
+ * IP real do visitante. Na Netlify ele vem num cabeçalho próprio, que o
+ * visitante não consegue falsificar; no seu PC, vem do Express.
+ */
+const ipDe = (req) => req.get('x-nf-client-connection-ip') || req.ip || 'desconhecido'
 
 // ---------- rotas /api/auth ----------
 
 export const authRouter = Router()
 
 authRouter.post('/login', async (req, res) => {
-  const ip = req.ip
-  const minutos = bloqueado(ip)
+  const ip = ipDe(req)
+  const minutos = await bloqueado(ip)
   if (minutos) {
     res.set('Retry-After', String(minutos * 60))
     return res.status(429).json({ error: `Muitas tentativas. Tente de novo em ${minutos} min.` })
@@ -125,12 +118,12 @@ authRouter.post('/login', async (req, res) => {
   }
 
   if (!(await verifyPassword(senha, config.adminPasswordHash))) {
-    registraErro(ip)
+    await registraErro(ip)
     // mensagem genérica de propósito: não dá pistas para quem está chutando
     return res.status(401).json({ error: 'Senha incorreta' })
   }
 
-  tentativas.delete(ip)
+  await run('DELETE FROM login_attempts WHERE ip = ?', [ip])
   res.json({ token: createToken(), expiresInHours: config.sessionHours })
 })
 

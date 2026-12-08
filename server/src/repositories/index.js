@@ -1,13 +1,13 @@
-import { db } from '../db.js'
+import { batch, one } from '../db.js'
 import { createRepository } from './createRepository.js'
 
 /**
  * Repositórios de cada tabela.
- * demos e plans são "simples": a fábrica resolve tudo.
+ * demos e plans são "simples": a fábrica resolve quase tudo.
  * characters tem um extra: as FALAS ficam em outra tabela (lines).
  */
 
-export const demoRepo = createRepository({
+const baseDemoRepo = createRepository({
   table: 'demos',
   columns: ['characterId', 'order', 'title', 'niche', 'url', 'thumbnail', 'description', 'features', 'inSubscription', 'accent'],
   json: ['features'],
@@ -23,56 +23,94 @@ export const planRepo = createRepository({
   filterable: ['type'],
 })
 
-const lineRepo = createRepository({
+export const lineRepo = createRepository({
   table: 'lines',
   columns: ['characterId', 'order', 'type', 'text', 'placeholder', 'ctaLabel', 'ctaHref'],
   filterable: ['characterId'],
 })
 
-const baseCharacterRepo = createRepository({
+export const baseCharacterRepo = createRepository({
   table: 'characters',
   columns: ['name', 'role', 'bodyColor', 'eyeColor', 'shirtColor', 'order', 'tagline', 'intro', 'benefits', 'process'],
   json: ['benefits', 'process'],
 })
 
+// ---------- integridade (o papel da FOREIGN KEY) ----------
+
+/**
+ * Antes de salvar uma demo, confere se o personagem existe.
+ * O erro leva o mesmo código que o SQLite usaria, então o tratador
+ * de erros do index.js responde 400 com a mensagem certa.
+ */
+async function exigePersonagem(characterId) {
+  if (characterId === undefined) return
+  if (!(await one('SELECT 1 FROM characters WHERE id = ?', [characterId]))) {
+    throw Object.assign(new Error('characterId inexistente'), { code: 'SQLITE_CONSTRAINT_FOREIGNKEY' })
+  }
+}
+
+export const demoRepo = {
+  ...baseDemoRepo,
+  async create(data) {
+    await exigePersonagem(data.characterId)
+    return baseDemoRepo.create(data)
+  },
+  async update(id, patch) {
+    await exigePersonagem(patch.characterId)
+    return baseDemoRepo.update(id, patch)
+  },
+}
+
 // ---------- personagem + falas ----------
 
 // junta as falas no objeto, no mesmo formato do seed do front
-const withLines = (c) => c && { ...c, lines: lineRepo.list({ characterId: c.id }) }
+const withLines = async (c) => c && { ...c, lines: await lineRepo.list({ characterId: c.id }) }
 
-/**
- * Troca TODAS as falas de um personagem pela lista recebida.
- * Mais simples que descobrir qual fala mudou, entrou ou saiu.
- */
-function replaceLines(characterId, lines = []) {
-  db.prepare('DELETE FROM lines WHERE characterId = ?').run(characterId)
-  lines.forEach((line, i) => lineRepo.create({ ...line, characterId, order: line.order ?? i + 1 }))
+/** comandos que trocam TODAS as falas de um personagem pela lista recebida */
+function linesStatements(characterId, lines = []) {
+  return [
+    { sql: 'DELETE FROM lines WHERE characterId = ?', args: [characterId] },
+    ...lines.map((line, i) => lineRepo.insertStatement({ ...line, characterId, order: line.order ?? i + 1 })),
+  ]
 }
 
 /**
- * db.transaction: tudo dentro acontece junto ou NADA acontece.
- * Se a 3ª fala der erro, o personagem e as 2 primeiras falas
- * também são desfeitos (o banco nunca fica "pela metade").
+ * batch(): o personagem e as falas vão para o banco JUNTOS.
+ * Se a 3ª fala der erro, nada é gravado (o banco nunca fica "pela metade").
  */
 export const characterRepo = {
-  list: (filter) => baseCharacterRepo.list(filter).map(withLines),
+  async list(filter) {
+    return Promise.all((await baseCharacterRepo.list(filter)).map(withLines))
+  },
 
-  get: (id) => withLines(baseCharacterRepo.get(id)),
+  async get(id) {
+    return withLines(await baseCharacterRepo.get(id))
+  },
 
-  create: db.transaction((data) => {
+  async create(data) {
     const { lines, ...dados } = data
-    const novo = baseCharacterRepo.create(dados)
-    replaceLines(novo.id, lines)
-    return withLines(novo)
-  }),
+    const st = baseCharacterRepo.insertStatement({ order: await baseCharacterRepo.nextOrder(), ...dados })
+    await batch([st, ...linesStatements(st.args.id, lines)])
+    return this.get(st.args.id)
+  },
 
-  update: db.transaction((id, patch) => {
+  async update(id, patch) {
     const { lines, ...dados } = patch
-    const atualizado = baseCharacterRepo.update(id, dados)
-    if (!atualizado) return null
-    if (lines) replaceLines(id, lines) // só mexe nas falas se vieram no patch
-    return withLines(atualizado)
-  }),
+    const atual = await baseCharacterRepo.get(id)
+    if (!atual) return null
+    const comandos = [baseCharacterRepo.updateStatement(atual, dados)]
+    if (lines) comandos.push(...linesStatements(id, lines)) // só mexe nas falas se vieram
+    await batch(comandos)
+    return this.get(id)
+  },
 
-  remove: (id) => baseCharacterRepo.remove(id), // falas e demos vão junto (CASCADE)
+  /** apaga o personagem e, junto, as falas e demos dele (o antigo CASCADE) */
+  async remove(id) {
+    const res = await batch([
+      { sql: 'DELETE FROM lines WHERE characterId = ?', args: [id] },
+      { sql: 'DELETE FROM demos WHERE characterId = ?', args: [id] },
+      { sql: 'DELETE FROM characters WHERE id = ?', args: [id] },
+    ])
+    return res.at(-1).rowsAffected > 0
+  },
 }

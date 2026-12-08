@@ -11,9 +11,10 @@
     "hash-senha": "node scripts/hash-senha.js"
   },
   "dependencies": {
-    "better-sqlite3": "^12.4.1",
+    "@libsql/client": "^0.18.0",
     "cors": "^2.8.5",
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "serverless-http": "^4.0.0"
   },
   "engines": {
     "node": ">=20.12"
