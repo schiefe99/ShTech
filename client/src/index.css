@@ -7,6 +7,14 @@ body,
   height: 100%;
 }
 
+/* celular: sem o "flash" azul ao tocar em botões, e o navegador não
+   aumenta o texto sozinho ao girar a tela */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 /* Galeria em loop (DemoMarquee): anda de 0 até -50% (metade = 1 cópia) */
 @keyframes marquee {
   from { transform: translateX(0); }
@@ -36,13 +44,16 @@ body,
    nas bordas (curvatura) + sombra interna */
 .tv-screen {
   position: absolute;
-  inset: 10px;
+  inset: 8px;
   overflow: hidden;
-  border-radius: 2.5rem;
+  border-radius: 2rem;
   background: radial-gradient(ellipse at 50% 45%, #4a4f57 0%, #33373d 45%, #1c1e22 100%);
   color: #fff;
   box-shadow: inset 0 0 140px rgba(0, 0, 0, 0.7), 0 0 0 2px #111;
   transform-origin: center;
+}
+@media (min-width: 640px) {
+  .tv-screen { inset: 12px; border-radius: 2.5rem; }
 }
 @media (min-width: 768px) {
   .tv-screen { inset: 18px; }
@@ -73,9 +84,33 @@ body,
    mask-image: o conteúdo SOME num degradê antes de chegar no letreiro
    (em cima) e no controle (embaixo) → ao rolar, nada fica "por trás" */
 .tv-content {
-  mask-image: linear-gradient(to bottom, transparent 0, transparent 7.5rem, black 11rem, black calc(100% - 8.5rem), transparent calc(100% - 5rem));
+  /* onde o conteúdo começa a aparecer (topo) e a sumir (base), e o
+     tamanho da transição. Celular: letreiros menores → áreas menores.
+     .has-dock: a barra de ação está na tela → some mais cedo embaixo */
+  --fade-top: 3.5rem;
+  --fade-bottom: 4.75rem;
+  --fade-ramp: 1.75rem;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent var(--fade-top),
+    black calc(var(--fade-top) + var(--fade-ramp)),
+    black calc(100% - var(--fade-bottom) - var(--fade-ramp)),
+    transparent calc(100% - var(--fade-bottom))
+  );
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 8px rgba(255, 255, 255, 0.12);
   animation: tv-flicker 6s infinite;
+}
+
+/* a barra de ação (ActionDock) está na tela: some antes dela */
+.tv-content.has-dock { --fade-bottom: 8.75rem; }
+@media (min-width: 640px) {
+  .tv-content { --fade-top: 6rem; --fade-bottom: 5rem; --fade-ramp: 3rem; }
+  .tv-content.has-dock { --fade-bottom: 9.5rem; }
+}
+@media (min-width: 768px) {
+  .tv-content { --fade-top: 7.5rem; --fade-ramp: 3.5rem; }
+  .tv-content.has-dock { --fade-bottom: 10.5rem; }
 }
 
 /* ---------- LINHAS DA TV (somem no clique: .is-off) ---------- */

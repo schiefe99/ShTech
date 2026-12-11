@@ -17,7 +17,7 @@ export default function ChannelPlans({ character, journey, onSelectPlan }) {
   return (
     <div className="mx-auto w-full max-w-5xl">
       <div className="text-center">
-        <h2 className="text-4xl font-medium tracking-tight md:text-6xl">Planos</h2>
+        <h2 className="text-3xl font-medium tracking-tight sm:text-4xl md:text-6xl">Planos</h2>
         <p className="mt-4 text-lg text-white/80 md:text-xl">Comece com um layout pronto ou faça algo exclusivo.</p>
       </div>
       <div className="mt-12 grid gap-6 md:grid-cols-2">

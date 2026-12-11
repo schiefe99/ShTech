@@ -13,7 +13,7 @@ export default function ChannelPortfolio({ character }) {
   return (
     <div className="mx-auto w-full max-w-6xl">
       <div className="text-center">
-        <h2 className="text-4xl font-medium tracking-tight md:text-6xl">Projetos</h2>
+        <h2 className="text-3xl font-medium tracking-tight sm:text-4xl md:text-6xl">Projetos</h2>
         <p className="mt-4 text-lg text-white/80 md:text-xl">Clique em um projeto para ver o site.</p>
       </div>
 

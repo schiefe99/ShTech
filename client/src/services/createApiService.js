@@ -11,7 +11,22 @@ import { getToken, logout } from './auth'
 
 const BASE = import.meta.env.VITE_API_URL ?? '/api'
 
+/**
+ * Usa (uma vez só) a resposta que o index.html já pediu enquanto o
+ * JavaScript baixava. Devolve null se não houver prefetch para esse caminho.
+ */
+async function fromPrefetch(path, options) {
+  const cache = window.__shtechPrefetch
+  if (options.method || !cache || !(BASE + path in cache)) return null
+  const promessa = cache[BASE + path]
+  delete cache[BASE + path] // próximas leituras (ex.: depois de salvar) vão à API
+  return promessa
+}
+
 async function request(path, options = {}) {
+  const pronto = await fromPrefetch(path, options)
+  if (pronto) return pronto
+
   let res
   try {
     const token = getToken()

@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
-import Scene from '../components/three/Scene'
-import CharacterCarousel from '../components/three/CharacterCarousel'
-import CameraRig from '../components/three/CameraRig'
 import ChatPanel from '../components/chat/ChatPanel'
 import TvOverlay from '../components/tv/TvOverlay'
 import { useCharacters } from '../hooks/useCharacters'
+import { useSwipe } from '../hooks/useSwipe'
 import { mod } from '../utils/helpers'
 
 /**
@@ -25,6 +23,13 @@ import { mod } from '../utils/helpers'
  */
 const FALLBACK_MS = 3000 // se a câmera "não chegar" por algum motivo, segue assim mesmo
 
+// O 3D (Three.js) é o arquivo mais pesado do site. O import() começa a
+// baixar AGORA, assim que este arquivo roda, e o lazy() só usa a promessa
+// já em andamento → o download corre em paralelo com a busca dos robôs na
+// API, e o texto da Home não espera o 3D para aparecer.
+const cenaPromise = import('../components/three/HomeScene')
+const HomeScene = lazy(() => cenaPromise)
+
 export default function Home() {
   const { characters, loading, error } = useCharacters()
   const [step, setStep] = useState(0)
@@ -41,6 +46,39 @@ export default function Home() {
 
   const total = characters.length
   const activeIndex = total ? mod(step, total) : 0
+
+  // celular: a roda ACOMPANHA o dedo enquanto ele arrasta (drag, em
+  // "passos": 0.5 = meio caminho até o próximo robô) e, ao soltar, o
+  // swipe decide se troca de robô ou volta para o lugar
+  const drag = useRef(0)
+  const swipe = useSwipe({
+    enabled: phase === 'idle',
+    onMove: (dx) => (drag.current = Math.max(-0.9, Math.min(0.9, -dx / (window.innerWidth * 0.8)))),
+    onLeft: () => setStep((s) => s + 1),
+    onRight: () => setStep((s) => s - 1),
+  })
+
+  // TELA EM PÉ: mede onde o texto termina (0 = topo, 1 = base da tela).
+  // A cena 3D usa isso para encaixar o robô no espaço LIVRE abaixo dele,
+  // então texto e robô nunca se encostam, nem em tela baixa (app do
+  // Instagram/WhatsApp, que "comem" parte da altura).
+  // Callback ref: roda quando a <section> aparece (ela só existe depois
+  // que os robôs carregam) e o ResizeObserver avisa a cada mudança de tamanho.
+  const [topoLivre, setTopoLivre] = useState(null)
+  const observador = useRef(null)
+  const medirTexto = useCallback((el) => {
+    observador.current?.disconnect()
+    if (!el) return
+    const medir = () => {
+      const tela = el.closest('main').getBoundingClientRect()
+      const fim = (el.getBoundingClientRect().bottom - tela.top) / tela.height
+      setTopoLivre(Math.round(fim * 100) / 100) // arredonda: evita re-render por 1px
+    }
+    observador.current = new ResizeObserver(medir)
+    observador.current.observe(el)
+    observador.current.observe(el.closest('main'))
+    medir()
+  }, [])
 
   // ---------- a URL mudou → liga ou desliga a TV ----------
   useEffect(() => {
@@ -91,7 +129,14 @@ export default function Home() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  if (loading) return <p className="p-8">Carregando...</p>
+  // mesmo fundo e logo da Home: a troca para a tela pronta não "pisca"
+  if (loading) {
+    return (
+      <main className="grid h-dvh place-items-center bg-gradient-to-b from-neutral-200 to-neutral-400">
+        <span className="animate-pulse text-2xl font-medium tracking-tight">SHTECH®</span>
+      </main>
+    )
+  }
   if (error) return <p className="p-8 text-red-600">Erro: {error}</p>
   if (total === 0) return <p className="p-8">Nenhum personagem cadastrado.</p>
 
@@ -100,37 +145,59 @@ export default function Home() {
   const uiVisivel = phase === 'idle'
 
   return (
-    <main className="relative h-screen w-full overflow-hidden bg-gradient-to-b from-neutral-200 to-neutral-400">
+    // h-dvh (dynamic viewport height): no celular, 100vh inclui a área
+    // atrás da barra do navegador e cortava o rodapé; dvh é a altura VISÍVEL.
+    // touch-pan-y: o navegador só rola na vertical; o gesto lateral é nosso (swipe)
+    <main
+      {...swipe}
+      className="relative h-dvh w-full touch-pan-y overflow-hidden bg-gradient-to-b from-neutral-200 to-neutral-400"
+    >
       {/* Camada 3D (fundo) */}
       <div className="absolute inset-0">
-        <Scene>
-          <group position={[1.0, 0.1, 0]} scale={1.25}>
-            <CharacterCarousel
-              characters={characters}
-              step={step}
-              onSelect={(s) => phase === 'idle' && setStep(s)}
-              focusId={phase === 'idle' ? null : tvCharacter?.id}
-              onEnter={phase === 'idle' ? (c) => openTv(c) : undefined}
-            />
-          </group>
-          <CameraRig phase={phase} targetId={tvCharacter?.id} onArrive={handleArrive} />
-        </Scene>
+        {/* fallback={null}: enquanto o 3D baixa, aparece só o degradê do fundo */}
+        <Suspense fallback={null}>
+          <HomeScene
+            characters={characters}
+            step={step}
+            drag={drag}
+            topoLivre={topoLivre}
+            phase={phase}
+            tvCharacter={tvCharacter}
+            onSelect={(s) => phase === 'idle' && setStep(s)}
+            onEnter={phase === 'idle' ? (c) => openTv(c) : undefined}
+            onArrive={handleArrive}
+          />
+        </Suspense>
       </div>
 
-      {/* Camada HTML: some durante a transição (opacity + sem cliques) */}
+      {/* Camada HTML: some durante a transição (opacity + sem cliques).
+          safe-area: no iPhone com "notch"/barra de gestos, o conteúdo não
+          fica embaixo deles (env(safe-area-inset-*) = tamanho dessas áreas) */}
       <div
-        className={`pointer-events-none absolute inset-0 flex flex-col justify-between p-8 transition-opacity duration-500 md:p-10 ${
+        className={`pointer-events-none absolute inset-0 flex flex-col justify-between px-5 portrait:justify-start pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] transition-opacity duration-500 sm:px-8 sm:pb-8 sm:pt-8 md:p-10 ${
           uiVisivel ? 'opacity-100' : 'opacity-0'
         }`}
       >
         <header className="flex items-center justify-between">
-          <span className="text-2xl font-medium tracking-tight">SHTECH®</span>
-          <button onClick={() => openTv(atual)} className={`text-xl hover:underline ${uiVisivel ? 'pointer-events-auto' : ''}`}>
+          <span className="text-xl font-medium tracking-tight sm:text-2xl">SHTECH®</span>
+          <button
+            onClick={() => openTv(atual)}
+            className={`-mr-2 rounded-full px-2 py-2 text-base hover:underline sm:text-xl ${uiVisivel ? 'pointer-events-auto' : ''}`}
+          >
             Vamos conversar
           </button>
         </header>
 
-        <section className={uiVisivel ? 'pointer-events-auto' : ''}>
+        {/* tela EM PÉ (portrait): o texto vem logo abaixo do cabeçalho, com
+            espaço reservado para o campo de resposta (min-h), e o robô fica
+            embaixo dele. Tela DEITADA: coluna à esquerda, centralizada na
+            altura, com o robô à direita (o layout do desktop) */}
+        <section
+          ref={medirTexto}
+          className={`max-w-[46%] lg:max-w-md portrait:mt-4 portrait:min-h-[12.75rem] portrait:max-w-md sm:portrait:mt-10 ${
+            uiVisivel ? 'pointer-events-auto' : ''
+          }`}
+        >
           {/* key: trocar de robô remonta o painel (zera o input) */}
           <ChatPanel
             key={atual.id}
@@ -141,24 +208,34 @@ export default function Home() {
           />
         </section>
 
-        <footer className={`flex items-center gap-4 ${uiVisivel ? 'pointer-events-auto' : ''}`}>
+        <footer className={`flex items-center gap-3 sm:gap-4 portrait:mt-auto ${uiVisivel ? 'pointer-events-auto' : ''}`}>
           <button
             onClick={() => setStep((s) => s - 1)}
             aria-label="Robô anterior"
-            className="grid h-10 w-10 place-items-center rounded-full bg-neutral-900 text-white"
+            className="grid h-11 w-11 place-items-center rounded-full bg-neutral-900 text-white transition active:scale-95"
           >
             ←
           </button>
           <button
             onClick={() => setStep((s) => s + 1)}
             aria-label="Próximo robô"
-            className="grid h-10 w-10 place-items-center rounded-full bg-neutral-900 text-white"
+            className="grid h-11 w-11 place-items-center rounded-full bg-neutral-900 text-white transition active:scale-95"
           >
             →
           </button>
-          <span className="text-sm text-neutral-600">
+          <span className="text-sm tabular-nums text-neutral-600">
             {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
           </span>
+          {/* celular/tablet: o botão da moldura da TV fica pequeno demais para
+              o dedo; aqui embaixo vai um botão de verdade (some no desktop) */}
+          <button
+            onClick={() => openTv(atual)}
+            className="ml-auto flex h-11 items-center gap-2 rounded-full bg-neutral-900 pl-4 pr-5 text-sm font-medium text-white shadow-lg transition active:scale-95 lg:hidden"
+            style={{ '--tv-accent': atual.eyeColor }}
+          >
+            <span className="tv-enter-dot !h-2 !w-2" />
+            Entrar na TV
+          </button>
         </footer>
       </div>
 

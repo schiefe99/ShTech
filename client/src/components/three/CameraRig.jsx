@@ -17,6 +17,7 @@ import { screens } from './robot/screenRegistry'
 const HOME_POS = new THREE.Vector3(0, -0.2, 7.5) // igual à câmera do Scene
 const HOME_LOOK = new THREE.Vector3(0, -0.2, 0)
 const SCREEN_DISTANCE = 1.15 // quão perto da tela (menor = tela maior que a janela)
+const DESKTOP_SCALE = 1.25 // tamanho do robô no desktop (HomeScene), base da distância acima
 const SPEED = { in: 2.6, out: 3.2 }
 
 export default function CameraRig({ phase, targetId, onArrive }) {
@@ -30,6 +31,7 @@ export default function CameraRig({ phase, targetId, onArrive }) {
     center: new THREE.Vector3(),
     normal: new THREE.Vector3(),
     quat: new THREE.Quaternion(),
+    scale: new THREE.Vector3(),
   }).current
 
   useFrame((state, delta) => {
@@ -47,7 +49,11 @@ export default function CameraRig({ phase, targetId, onArrive }) {
       screen.getWorldPosition(tmp.center)
       screen.getWorldQuaternion(tmp.quat)
       tmp.normal.set(0, 0, 1).applyQuaternion(tmp.quat)
-      tmp.pos.copy(tmp.center).addScaledVector(tmp.normal, SCREEN_DISTANCE)
+      // no celular o robô é menor (HomeScene) → a câmera chega proporcionalmente
+      // mais perto, e o "mergulho" na tela fica igual ao do desktop
+      screen.getWorldScale(tmp.scale)
+      const distancia = SCREEN_DISTANCE * (tmp.scale.x / DESKTOP_SCALE)
+      tmp.pos.copy(tmp.center).addScaledVector(tmp.normal, distancia)
     } else {
       tmp.pos.copy(HOME_POS)
       tmp.center.copy(HOME_LOOK)

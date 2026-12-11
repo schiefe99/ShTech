@@ -2,8 +2,25 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: no iPhone com notch, o site usa a tela inteira
+         (as margens seguras ficam por conta do env(safe-area-inset-*)) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- cor da barra do navegador no celular (combina com o fundo da Home) -->
+    <meta name="theme-color" content="#e5e5e5" />
     <title>SHTECH — Desenvolvimento Web</title>
+    <script>
+      // PREFETCH: pede os robôs à API JÁ, enquanto o navegador ainda baixa
+      // o JavaScript do site. Sem isso, a busca só começava depois que o
+      // React carregava (uma espera em fila). O createApiService usa esta
+      // resposta uma vez; se falhar, ele busca de novo normalmente.
+      if (location.pathname === '/' || location.pathname.indexOf('/servico/') === 0) {
+        window.__shtechPrefetch = {
+          '/api/characters': fetch('/api/characters')
+            .then(function (r) { return r.ok ? r.json() : null })
+            .catch(function () { return null }),
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

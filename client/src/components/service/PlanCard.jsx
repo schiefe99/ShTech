@@ -19,14 +19,16 @@ export default function PlanCard({ plan, character, demosInclusas = 0, onSelect,
   return (
     <div
       style={selected ? { boxShadow: `0 0 0 3px ${character.eyeColor}` } : undefined}
-      className={`flex flex-col rounded-3xl p-8 ${
+      className={`flex flex-col rounded-3xl p-6 sm:p-8 ${
         destaque ? 'bg-white text-black' : 'border border-white/15 bg-white/[0.03]'
       }`}
     >
-      <div className="flex items-center justify-between">
+      {/* flex-wrap: em card estreito o selo desce para a linha de baixo
+          em vez de ficar por cima do nome do plano */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-2xl font-medium">{plan.name}</h3>
         {destaque && (
-          <span className="rounded-full bg-black px-3 py-1 text-xs text-white">Mais escolhido</span>
+          <span className="whitespace-nowrap rounded-full bg-black px-3 py-1 text-xs text-white">Mais escolhido</span>
         )}
       </div>
       <p className={`mt-2 ${destaque ? 'text-black/60' : 'text-white/60'}`}>{plan.tagline}</p>

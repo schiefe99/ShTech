@@ -10,13 +10,24 @@ import { EffectComposer, Bloom, Noise, Vignette } from '@react-three/postprocess
  *   Noise    → granulado de filme
  *   Vignette → escurece os cantos
  */
+/**
+ * QUALIDADE POR APARELHO: celular e tablet (tela de toque) têm GPU mais
+ * fraca e telas com muitos pixels. Neles:
+ *   dpr máx. 1.5  → desenha menos pixels (o olho quase não nota a diferença)
+ *   sombra 1024   → mapa de sombra 4× menor
+ *   sem Noise     → um filtro a menos por frame
+ * Resultado: animação lisa e menos bateria/aquecimento no celular.
+ */
+const TOQUE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+const QUALIDADE = TOQUE ? { dpr: [1, 1.5], sombra: 1024, noise: false } : { dpr: [1, 2], sombra: 2048, noise: true }
+
 export default function Scene({ children, fog = true, background = null }) {
   return (
     <Canvas
       shadows // liga o sistema de sombras do three.js
       camera={{ position: [0, -0.2, 7.5], fov: 38 }}
-      dpr={[1, 2]}
-      gl={{ antialias: true }}
+      dpr={QUALIDADE.dpr}
+      gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
       {/* Névoa: objetos longe da câmera somem no cinza do fundo
           (args = [cor, começa em, some totalmente em]) */}
@@ -35,7 +46,7 @@ export default function Scene({ children, fog = true, background = null }) {
         position={[-3, 4, 5]}
         intensity={2.6}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[QUALIDADE.sombra, QUALIDADE.sombra]}
         shadow-camera-left={-6}
         shadow-camera-right={6}
         shadow-camera-top={6}
@@ -57,12 +68,21 @@ export default function Scene({ children, fog = true, background = null }) {
 
       {children}
 
-      <EffectComposer>
-        {/* luminanceThreshold: só o que passa desse brilho ganha bloom */}
-        <Bloom intensity={1.1} luminanceThreshold={0.75} luminanceSmoothing={0.2} mipmapBlur />
-        <Noise opacity={0.035} />
-        <Vignette offset={0.3} darkness={0.45} />
-      </EffectComposer>
+      {/* o EffectComposer espera filtros "de verdade" como filhos (não aceita
+          null no meio), por isso duas versões: com e sem o Noise */}
+      {QUALIDADE.noise ? (
+        <EffectComposer>
+          {/* luminanceThreshold: só o que passa desse brilho ganha bloom */}
+          <Bloom intensity={1.1} luminanceThreshold={0.75} luminanceSmoothing={0.2} mipmapBlur />
+          <Noise opacity={0.035} />
+          <Vignette offset={0.3} darkness={0.45} />
+        </EffectComposer>
+      ) : (
+        <EffectComposer>
+          <Bloom intensity={1.1} luminanceThreshold={0.75} luminanceSmoothing={0.2} mipmapBlur />
+          <Vignette offset={0.3} darkness={0.45} />
+        </EffectComposer>
+      )}
     </Canvas>
   )
 }

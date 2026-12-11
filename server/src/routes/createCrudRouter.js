@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { requireAdmin } from '../auth.js'
-import { tooLong } from '../security.js'
+import { publicCache, tooLong } from '../security.js'
 
 /**
  * FÁBRICA DE ROTAS — gera as 5 rotas REST para qualquer repositório.
@@ -16,6 +16,8 @@ import { tooLong } from '../security.js'
  *
  * required: campos obrigatórios (validados no POST; no PATCH, só se vierem)
  * rule:     validação extra do recurso (ex.: links seguros) → security.js
+ *
+ * CACHE: os GETs públicos passam pelo publicCache (CDN da Netlify).
  *
  * SEGURANÇA: ler (GET) é público, o site precisa. Gravar (POST, PATCH,
  * DELETE) exige o token do admin → requireAdmin responde 401 sem ele.
@@ -39,11 +41,11 @@ export function createCrudRouter(repo, { required = [], rule = () => null } = {}
 
   // async/await: o repositório agora devolve Promises (o banco pode estar
   // na nuvem). O Express 5 pega sozinho os erros de funções async.
-  router.get('/', async (req, res) => {
+  router.get('/', publicCache, async (req, res) => {
     res.json(await repo.list(req.query))
   })
 
-  router.get('/:id', async (req, res) => {
+  router.get('/:id', publicCache, async (req, res) => {
     const item = await repo.get(req.params.id)
     if (!item) return res.status(404).json({ error: 'Não encontrado' })
     res.json(item)

@@ -61,11 +61,14 @@ export async function seedLayouts() {
   const layouts = demosSeed.filter((d) => d.url?.startsWith('/layout/'))
   const ids = new Set(layouts.map((d) => d.id))
 
-  const antigas = (
-    await all(`SELECT id, title FROM demos WHERE id LIKE 'layout-%' OR id IN (${REMOVIDAS.map(() => '?').join(',')})`, REMOVIDAS)
-  ).filter((d) => !ids.has(d.id))
-
-  const existentes = new Set((await all(`SELECT id FROM demos WHERE id LIKE 'layout-%'`)).map((d) => d.id))
+  // UMA consulta só (cada ida ao Turso custa uma viagem pela internet):
+  // traz os layouts e as demos removidas, e o resto é feito aqui no JS
+  const noBanco = await all(
+    `SELECT id, title FROM demos WHERE id LIKE 'layout-%' OR id IN (${REMOVIDAS.map(() => '?').join(',')})`,
+    REMOVIDAS
+  )
+  const antigas = noBanco.filter((d) => !ids.has(d.id))
+  const existentes = new Set(noBanco.map((d) => d.id))
   const novos = layouts.filter((d) => !existentes.has(d.id))
 
   const comandos = [

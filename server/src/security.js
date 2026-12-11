@@ -24,6 +24,42 @@ export function securityHeaders(req, res, next) {
   next()
 }
 
+/**
+ * CACHE NA CDN para leituras PÚBLICAS (GET sem login).
+ *
+ * Sem cache, toda visita ia até a função da Netlify (nos EUA) e ela até
+ * o banco (Turso): ~200-700 ms por chamada. Com cache, a CDN da Netlify
+ * guarda a resposta perto do visitante e devolve em poucos ms.
+ *
+ *   s-maxage=60                  → a cópia da CDN vale 60 s
+ *   stale-while-revalidate=86400 → passou de 60 s? entrega a cópia antiga
+ *                                  NA HORA e atualiza por trás
+ *   durable                      → a cópia é compartilhada entre as regiões
+ *   Cache-Control max-age=0      → o NAVEGADOR sempre pergunta de novo
+ *
+ * Resultado: uma edição no /admin aparece para o público em até ~1 min.
+ *
+ * Quem está logado (header Authorization) NÃO usa cache: o admin sempre
+ * vê o dado atual. O Netlify-Vary separa as duas versões na CDN, para a
+ * resposta do admin nunca ser entregue ao público e vice-versa.
+ */
+export function publicCache(req, res, next) {
+  res.set('Netlify-Vary', 'header=Authorization')
+  const json = res.json.bind(res)
+  // só respostas 200 entram no cache: um erro (404, 500 com o banco fora)
+  // continua "no-store" e não fica preso na CDN por 60 s
+  res.json = (body) => {
+    if (res.statusCode === 200 && !req.headers.authorization) {
+      res.set({
+        'Cache-Control': 'public, max-age=0, must-revalidate',
+        'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=60, stale-while-revalidate=86400',
+      })
+    }
+    return json(body)
+  }
+  next()
+}
+
 // ---------- validação de campos ----------
 
 /**

@@ -40,6 +40,12 @@ const MOTION = {
  *         <group tv>        ← (ref usada pelos fios para saber onde a TV está)
  *           <CrtTv />
  */
+// tela de toque: não existe "mouse parado em cima" — o robô só sabe onde
+// o dedo tocou por último. Então, sem toque por um tempo, ele volta a
+// olhar em volta sozinho (e olha para o dedo quando a pessoa toca/arrasta)
+const TOQUE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+const PASSEIO_APOS = 2.5 // segundos sem toque até ele voltar a olhar em volta
+
 export default function TvRobot({ character, active = true, focus = false, onEnter, ...props }) {
   const { bodyColor, eyeColor, shirtColor } = character
   const blusa = shirtColor ?? fabricColor(eyeColor)
@@ -68,6 +74,7 @@ export default function TvRobot({ character, active = true, focus = false, onEnt
   // estiver com o cursor em cima.
   const hover = useRef({ tv: false, button: false })
   const look = useRef({ x: 0, y: 0 }) // último alvo do olhar (fica congelado)
+  const ultimoToque = useRef({ x: 0, y: 0, t: -99 }) // onde/quando o dedo mexeu por último
   const setHover = (part, value) => (hover.current[part] = value)
 
   useFrame((state, delta) => {
@@ -77,10 +84,21 @@ export default function TvRobot({ character, active = true, focus = false, onEnt
 
     // alvo do olhar: mouse quando ativo; um "olhar distraído" quando não
     // focus = a câmera está entrando na TV → olha RETO para ela
-    const travado = active && (hover.current.tv || hover.current.button)
+    // (só com mouse: no toque não existe 'cursor parado em cima', e um
+    // hover que ficasse preso congelaria a cabeça para sempre)
+    const travado = !TOQUE && active && (hover.current.tv || hover.current.button)
+
+    // toque: o pointer mudou desde o último frame? então o dedo mexeu agora
+    const u = ultimoToque.current
+    if (pointer.x !== u.x || pointer.y !== u.y) ultimoToque.current = { x: pointer.x, y: pointer.y, t: state.clock.elapsedTime }
+    const passeando = TOQUE && state.clock.elapsedTime - ultimoToque.current.t > PASSEIO_APOS
+
     if (!travado) {
-      look.current.x = focus ? 0 : active ? pointer.x : Math.sin(t * 0.25) * 0.25
-      look.current.y = focus ? 0 : active ? pointer.y : Math.sin(t * 0.18) * 0.15
+      // ativo no celular sem toque: "olhar curioso" amplo (lados + cima/baixo)
+      const alvoX = passeando ? Math.sin(t * 0.45) * 0.6 : pointer.x
+      const alvoY = passeando ? Math.sin(t * 0.31) * 0.3 + 0.1 : pointer.y
+      look.current.x = focus ? 0 : active ? alvoX : Math.sin(t * 0.25) * 0.25
+      look.current.y = focus ? 0 : active ? alvoY : Math.sin(t * 0.18) * 0.15
     }
     // travado: look mantém o último valor → os damps abaixo "chegam" nele e param
     const lookX = look.current.x

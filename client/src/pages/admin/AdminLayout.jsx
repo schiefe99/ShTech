@@ -46,19 +46,19 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-neutral-950 text-white">
-      <header className="flex flex-wrap items-center gap-6 border-b border-white/10 px-6 py-4 md:px-10">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-white/10 px-4 py-4 sm:px-6 md:px-10">
         <span className="text-lg font-medium">
           {SITE.name}® <span className="font-mono text-xs uppercase tracking-widest text-neutral-500">admin</span>
         </span>
 
-        <nav className="flex gap-1">
+        <nav className="order-last -mx-1 flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
           {tabs.map((t) => (
             // NavLink sabe se é a rota atual → isActive muda o estilo
             <NavLink
               key={t.to}
               to={t.to}
               className={({ isActive }) =>
-                `rounded-full px-4 py-1.5 text-sm transition ${isActive ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'}`
+                `whitespace-nowrap rounded-full px-4 py-2 text-sm transition ${isActive ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'}`
               }
             >
               {t.label}
@@ -66,13 +66,13 @@ export default function AdminLayout() {
           ))}
         </nav>
 
-        <Link to="/" className="ml-auto text-sm text-neutral-400 hover:text-white">Ver site ↗</Link>
+        <Link to="/" className="ml-auto py-2 text-sm text-neutral-400 hover:text-white">Ver site ↗</Link>
         {SITE.dataSource === 'api' && (
-          <button onClick={logout} className="text-sm text-neutral-400 hover:text-white">Sair</button>
+          <button onClick={logout} className="-mx-2 px-2 py-2 text-sm text-neutral-400 hover:text-white">Sair</button>
         )}
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-10 md:px-10">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 md:px-10">
         <Routes>
           {/* caminhos ABSOLUTOS (/admin/...): no React Router 7, um link relativo
               dentro de uma rota com "*" é somado ao endereço atual, e cada

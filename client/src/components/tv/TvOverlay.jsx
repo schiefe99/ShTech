@@ -5,6 +5,7 @@ import { mod } from '../../utils/helpers'
 import { useDemos } from '../../hooks/useDemos'
 import { useJourney } from '../../hooks/useJourney'
 import { layoutKeyFromUrl } from '../../data/layoutPresets'
+import { useSwipe } from '../../hooks/useSwipe'
 
 /**
  * TV OVERLAY — a tela da TV ocupando o site.
@@ -81,6 +82,13 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
     if (i >= 0) goTo(i)
   }
 
+  // celular: deslizar o dedo na tela troca de canal (como zapear)
+  const swipe = useSwipe({
+    enabled: phase === 'on',
+    onLeft: () => goTo(channel + 1),
+    onRight: () => goTo(channel - 1),
+  })
+
   function showToast(text, ms = 2600) {
     setToast(text)
     later(() => setToast(null), ms)
@@ -123,10 +131,14 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
 
   const { Component, label } = channels[channel]
   const ch = `CH ${String(channel + 1).padStart(2, '0')}`
+  // a barra de ação (ActionDock) aparece neste canal? então o conteúdo
+  // ganha mais espaço embaixo, para nada ficar escondido atrás dela
+  const temDock = acaoDaEtapa(channels[channel].id, journey) !== null
 
   return (
     <div className="fixed inset-0 z-50 bg-black">
       <div
+        {...swipe}
         className={`tv-screen ${phase === 'off' ? 'crt-off' : 'crt-on'}`}
         style={{ '--tv-accent': character.eyeColor }}
         // a animação de desligar terminou → avisa a Home
@@ -136,10 +148,16 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
       >
         {/* ---------- conteúdo do canal (rola por dentro da TV) ----------
             pt/pb = "área segura": o conteúdo nunca passa por baixo do
-            letreiro (em cima) nem do controle (embaixo).
-            min-h-full + justify-center = canal curto fica no MEIO da tela */}
-        <div ref={contentRef} className="tv-content absolute inset-0 overflow-y-auto">
-          <div className="flex min-h-full flex-col justify-center px-6 pb-44 pt-40 md:px-16 md:pt-44">
+            letreiro (em cima) nem do controle (embaixo). No celular os
+            letreiros são menores, então a área segura também é menor.
+            min-h-full + justify-center = canal curto fica no MEIO da tela
+            overscroll-contain: rolar até o fim NÃO arrasta a página atrás */}
+        <div ref={contentRef} className={`tv-content absolute inset-0 overflow-y-auto overscroll-contain ${temDock ? 'has-dock' : ''}`}>
+          <div
+            className={`flex min-h-full flex-col justify-center px-5 pt-24 sm:px-6 sm:pt-32 md:px-16 md:pt-44 ${
+              temDock ? 'pb-44 sm:pb-56 md:pb-64' : 'pb-28 sm:pb-32 md:pb-44'
+            }`}
+          >
             {/* key: canal novo = componente novo (reinicia animações) */}
             <Component
               key={channelId}
@@ -169,16 +187,19 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
         {noise && <StaticNoise opacity={0.85} />}
 
         {/* ---------- OSD (letreiros da TV) ---------- */}
-        <div className="tv-osd pointer-events-none absolute left-8 top-7 md:left-12 md:top-9">
-          <span className="block text-4xl leading-none md:text-6xl">{ch}</span>
-          <span className="mt-2 block text-sm opacity-90 md:text-base">{label.toUpperCase()}</span>
+        <div className="tv-osd pointer-events-none absolute left-5 top-5 sm:left-8 sm:top-7 md:left-12 md:top-9">
+          <span className="block text-3xl leading-none sm:text-4xl md:text-6xl">{ch}</span>
+          {/* no celular o nome do canal já aparece no controle (embaixo):
+              aqui fica só o "CH 03", e sobra mais altura para o conteúdo */}
+          <span className="mt-2 hidden text-sm opacity-90 sm:block md:text-base">{label.toUpperCase()}</span>
         </div>
 
-        <div className="tv-osd absolute right-8 top-7 flex items-center gap-4 text-right text-sm md:right-12 md:top-9 md:text-base">
+        <div className="tv-osd absolute right-5 top-5 flex items-center gap-4 text-right text-sm sm:right-8 sm:top-7 md:right-12 md:top-9 md:text-base">
           <span className="hidden opacity-80 sm:block">
             {character.name} · {character.role.toUpperCase()}
           </span>
-          <button onClick={onExit} className="rounded-lg border border-current px-4 py-1.5 hover:bg-white/10">
+          {/* min-h-10: alvo de toque confortável para o dedo (≥ 40px) */}
+          <button onClick={onExit} className="min-h-10 rounded-lg border border-current px-3 py-1.5 hover:bg-white/10 sm:px-4">
             ⏻ SAIR
           </button>
         </div>
@@ -211,7 +232,7 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
         {toast && (
           <div
             role="status"
-            className="tv-rise absolute left-1/2 top-28 z-20 -translate-x-1/2 rounded-full bg-white px-6 py-3 text-base font-medium text-black shadow-2xl"
+            className="tv-rise absolute left-1/2 top-24 z-20 w-max max-w-[calc(100%-2.5rem)] -translate-x-1/2 rounded-3xl bg-white px-5 py-3 text-center text-sm font-medium text-black shadow-2xl sm:rounded-full sm:px-6 sm:text-base md:top-28"
           >
             {toast}
           </div>
@@ -227,10 +248,25 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
           onConfirmProcess={confirmProcess}
         />
 
-        {/* ---------- "controle remoto" ---------- */}
-        <nav className="absolute inset-x-0 bottom-6 z-10 flex items-center justify-center gap-3 px-4 md:bottom-9">
-          <button onClick={() => goTo(channel - 1)} className="tv-osd tv-key" aria-label="Canal anterior">◄</button>
-          <div className="flex gap-1 overflow-x-auto rounded-full bg-black/45 p-1.5 backdrop-blur">
+        {/* ---------- "controle remoto" ----------
+            celular: ◄ [canal atual + pontinhos] ► (5 abas não cabem lado a lado)
+            a partir de 640px (sm): a lista completa de canais */}
+        <nav className="absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 flex items-center justify-center gap-2 px-3 sm:bottom-6 sm:gap-3 sm:px-4 md:bottom-9">
+          <button onClick={() => goTo(channel - 1)} className="tv-osd tv-key shrink-0" aria-label="Canal anterior">◄</button>
+
+          <div className="flex min-w-0 max-w-xs flex-1 flex-col items-center gap-1 rounded-2xl bg-black/45 px-4 py-2 backdrop-blur sm:hidden">
+            <span className="text-sm font-medium">{label}</span>
+            <span className="flex">
+              {channels.map((c, i) => (
+                // o botão é maior que o pontinho: área de toque de ~20px
+                <button key={c.id} onClick={() => goTo(i)} aria-label={c.label} className="px-1.5 py-2">
+                  <span className={`block h-1.5 rounded-full transition-all ${i === channel ? 'w-5 bg-white' : 'w-1.5 bg-white/40'}`} />
+                </button>
+              ))}
+            </span>
+          </div>
+
+          <div className="hidden gap-1 overflow-x-auto rounded-full bg-black/45 p-1.5 backdrop-blur sm:flex">
             {channels.map((c, i) => (
               <button
                 key={c.id}
@@ -243,7 +279,7 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
               </button>
             ))}
           </div>
-          <button onClick={() => goTo(channel + 1)} className="tv-osd tv-key" aria-label="Próximo canal">►</button>
+          <button onClick={() => goTo(channel + 1)} className="tv-osd tv-key shrink-0" aria-label="Próximo canal">►</button>
         </nav>
       </div>
     </div>
@@ -251,48 +287,62 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
 }
 
 /**
- * A barra de ação de cada etapa. Cada canal da jornada tem o seu botão
- * de "próximo passo"; nos outros canais a barra não aparece.
+ * O que a barra de ação mostra em cada etapa: { texto, botao } ou null.
+ * Fica separado do componente porque a TV também precisa saber SE a
+ * barra aparece (para dar espaço ao conteúdo embaixo).
  */
-function ActionDock({ channelId, journey, color, onConfirmLayout, onConfirmProcess }) {
-  let texto = null
-  let botao = null
-
+function acaoDaEtapa(channelId, journey, handlers = {}) {
   if (channelId === 'layouts' && journey.layout) {
-    texto = (
-      <>
-        Escolhido: <strong className="tv-accent-text">{journey.layout.title}</strong>
-      </>
-    )
-    botao = { label: 'Quero este layout →', onClick: onConfirmLayout }
+    return {
+      texto: (
+        <>
+          Escolhido: <strong className="tv-accent-text">{journey.layout.title}</strong>
+        </>
+      ),
+      // curto: no celular a barra mostra SÓ o botão (o texto vai dentro dele)
+      botao: { label: 'Quero este layout →', curto: `Quero o ${journey.layout.title} →`, onClick: handlers.onConfirmLayout },
+    }
   }
   if (channelId === 'processo') {
-    texto = journey.layout ? (
-      <>
-        Layout <strong className="tv-accent-text">{journey.layout.title}</strong> registrado ✓
-      </>
-    ) : (
-      'Entendeu como funciona?'
-    )
-    botao = { label: 'Seguir para os planos →', onClick: onConfirmProcess }
+    return {
+      texto: journey.layout ? (
+        <>
+          Layout <strong className="tv-accent-text">{journey.layout.title}</strong> registrado ✓
+        </>
+      ) : (
+        'Entendeu como funciona?'
+      ),
+      botao: { label: 'Seguir para os planos →', onClick: handlers.onConfirmProcess },
+    }
   }
-  if (channelId === 'planos' && !journey.plan) {
-    texto = 'Escolha um plano para continuar'
-  }
+  if (channelId === 'planos' && !journey.plan) return { texto: 'Escolha um plano para continuar', botao: null }
+  return null
+}
 
-  if (!texto) return null
+/**
+ * A barra de ação de cada etapa. Cada canal da jornada tem o seu botão
+ * de "próximo passo"; nos outros canais a barra não aparece.
+ * Celular: texto em cima e botão largura total embaixo (fácil de tocar).
+ */
+function ActionDock({ channelId, journey, color, onConfirmLayout, onConfirmProcess }) {
+  const acao = acaoDaEtapa(channelId, journey, { onConfirmLayout, onConfirmProcess })
+  if (!acao) return null
+  const { texto, botao } = acao
 
+  // celular: barra compacta (só o botão, ou só o aviso quando não há botão)
+  // → sobra mais altura para o conteúdo do canal
   return (
-    <div className="tv-rise absolute inset-x-0 bottom-[5.5rem] z-10 flex justify-center px-4 md:bottom-[6.5rem]">
-      <div className="flex w-full max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl bg-black/65 px-5 py-3 backdrop-blur">
-        <span className="text-white/90">{texto}</span>
+    <div className="tv-rise absolute inset-x-0 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.75rem)] z-10 flex justify-center px-3 sm:bottom-[5.5rem] sm:px-4 md:bottom-[6.5rem]">
+      <div className="flex w-full max-w-2xl flex-col items-stretch gap-2 rounded-2xl bg-black/75 p-2 backdrop-blur sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3">
+        <span className={`text-center text-sm text-white/90 sm:text-left sm:text-base ${botao ? 'hidden sm:inline' : 'py-1'}`}>{texto}</span>
         {botao && (
           <button
             onClick={botao.onClick}
-            className="rounded-full px-6 py-2.5 font-medium text-black transition hover:scale-105"
+            className="min-h-11 truncate rounded-full px-6 py-2.5 font-medium text-black transition hover:scale-105 active:scale-95"
             style={{ background: color }}
           >
-            {botao.label}
+            <span className="sm:hidden">{botao.curto ?? botao.label}</span>
+            <span className="hidden sm:inline">{botao.label}</span>
           </button>
         )}
       </div>

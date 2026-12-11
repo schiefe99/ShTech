@@ -24,6 +24,10 @@ export default defineConfig({
         // SEU código, o visitante não precisa baixar o Three.js de novo
         // (o cache do navegador continua valendo para eles)
         manualChunks(id) {
+          // O "ajudante" que o Vite usa nos import() (lazy) precisa ficar num
+          // arquivo que a página inicial já baixa. Se ele cair no vendor-3d,
+          // o Three.js inteiro volta a ser obrigatório antes da 1ª tela.
+          if (id.includes('preload-helper') || id.includes('commonjsHelpers')) return 'vendor-react'
           if (!id.includes('node_modules')) return
           if (/three|@react-three|postprocessing|maath|troika/.test(id)) return 'vendor-3d'
           if (/react-router|react-dom|scheduler|\/react\//.test(id)) return 'vendor-react'

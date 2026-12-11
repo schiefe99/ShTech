@@ -24,7 +24,7 @@ export default function ChannelContact({ character, visitorName, whatsHref, onEx
         className="h-3 w-3 animate-pulse rounded-full"
         style={{ background: character.eyeColor, boxShadow: `0 0 18px ${character.eyeColor}` }}
       />
-      <h2 className="mt-8 text-4xl font-medium leading-tight tracking-tight md:text-6xl">
+      <h2 className="mt-6 text-3xl font-medium leading-tight tracking-tight sm:mt-8 sm:text-4xl md:text-6xl">
         {visitorName ? `Bora tirar isso do papel, ${visitorName}?` : 'Bora tirar isso do papel?'}
       </h2>
       <p className="mt-6 max-w-xl text-lg text-white/85 md:text-xl">
@@ -51,7 +51,7 @@ export default function ChannelContact({ character, visitorName, whatsHref, onEx
       >
         Falar no WhatsApp
       </a>
-      <button onClick={onExit} className="mt-8 font-mono text-sm uppercase tracking-widest text-white/70 hover:text-white">
+      <button onClick={onExit} className="mt-6 px-2 py-3 font-mono text-sm uppercase tracking-widest text-white/70 hover:text-white">
         Desligar a TV e ver outros serviços
       </button>
     </div>

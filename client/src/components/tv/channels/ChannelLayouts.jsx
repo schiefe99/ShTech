@@ -30,14 +30,14 @@ export default function ChannelLayouts({ character, business, setBusiness, picke
   return (
     <div className="mx-auto w-full max-w-6xl">
       <div className="text-center">
-        <h2 className="text-4xl font-medium tracking-tight md:text-6xl">Escolha o seu layout</h2>
-        <p className="mt-4 text-lg text-white/80 md:text-xl">
+        <h2 className="text-3xl font-medium tracking-tight sm:text-4xl md:text-6xl">Escolha o seu layout</h2>
+        <p className="mt-3 text-base text-white/80 sm:mt-4 sm:text-lg md:text-xl">
           Digite o nome do seu negócio e veja como ficaria. Tudo pronto para personalizar.
         </p>
       </div>
 
       {/* nome e cidade: atualizam todas as prévias */}
-      <div className="mx-auto mt-10 grid max-w-2xl gap-3 sm:grid-cols-[2fr_1fr]">
+      <div className="mx-auto mt-6 grid max-w-2xl gap-3 sm:mt-10 sm:grid-cols-[2fr_1fr]">
         <input
           value={business.name}
           onChange={(e) => setBusiness((b) => ({ ...b, name: e.target.value }))}
@@ -60,7 +60,7 @@ export default function ChannelLayouts({ character, business, setBusiness, picke
         </p>
       )}
 
-      <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-6 grid gap-5 sm:mt-10 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
         {options.map((demo, i) => (
           <LayoutCard
             key={demo.id}
@@ -115,7 +115,7 @@ function LayoutCard({ demo, business, selected, onPick, delay }) {
               target="_blank"
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()} // abrir em tela cheia NÃO marca o card
-              className="whitespace-nowrap pt-1 text-sm text-white/75 hover:text-white"
+              className="-my-1 whitespace-nowrap py-2 text-sm text-white/75 hover:text-white"
             >
               Tela cheia ↗
             </a>

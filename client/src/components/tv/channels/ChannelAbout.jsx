@@ -11,7 +11,7 @@ export default function ChannelAbout({ character, visitorName }) {
       <p className="tv-accent-text font-mono text-sm uppercase tracking-[0.3em] md:text-base">
         {visitorName ? `${visitorName}, olha só` : 'Bem-vindo'}
       </p>
-      <h2 className="mx-auto mt-5 max-w-5xl text-4xl font-medium leading-[1.05] tracking-tight md:text-5xl xl:text-6xl">
+      <h2 className="mx-auto mt-5 max-w-5xl text-3xl font-medium leading-[1.05] tracking-tight sm:text-4xl md:text-5xl xl:text-6xl">
         {character.tagline}
       </h2>
       <p className="mx-auto mt-8 max-w-3xl text-lg leading-relaxed text-white/85 md:text-xl">{character.intro}</p>
