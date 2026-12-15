@@ -14,7 +14,33 @@ import EnterTvCue from './EnterTvCue'
  *
  * Medidas em unidades do three.js (pense como "metros").
  */
-const SCREEN = { w: 1.72, h: 1.29, bulge: 0.06 }
+const SCREEN = { w: 1.72, h: 1.29, bulge: 0.06, raio: 0.13 }
+
+/**
+ * MÁSCARA DE CANTOS ARREDONDADOS da tela.
+ * A tela é um plano (retângulo de cantos retos). Em vez de mudar a malha,
+ * usamos um alphaMap: uma imagem em tons de cinza onde BRANCO = aparece e
+ * PRETO = some. Desenhamos um retângulo arredondado branco num fundo
+ * preto, na mesma proporção da tela; com alphaTest os pixels fora dele
+ * são descartados e a tela ganha cantos curvos como a moldura.
+ * Criada uma vez só e compartilhada por todas as TVs.
+ */
+let mascara = null
+function mascaraArredondada() {
+  if (mascara) return mascara
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = Math.round((1024 * SCREEN.h) / SCREEN.w) // mesma proporção da tela
+  const g = c.getContext('2d')
+  g.fillStyle = '#000'
+  g.fillRect(0, 0, c.width, c.height)
+  g.fillStyle = '#fff'
+  g.beginPath()
+  g.roundRect(0, 0, c.width, c.height, (SCREEN.raio / SCREEN.w) * c.width)
+  g.fill()
+  mascara = new THREE.CanvasTexture(c)
+  return mascara
+}
 
 export default function CrtTv({ id, frameColor = '#c4c4c4', eyeColor, active, onEnter, onButtonHover }) {
   const texture = useScreenTexture({ eyeColor, active })
@@ -59,13 +85,15 @@ export default function CrtTv({ id, frameColor = '#c4c4c4', eyeColor, active, on
         position={[0, 0.06, 0.615]}
         ref={(mesh) => (mesh ? screens.set(id, mesh) : screens.delete(id))}
       >
-        <meshBasicMaterial map={texture} toneMapped={false} />
+        {/* alphaMap + alphaTest: cantos fora do arredondado são descartados */}
+        <meshBasicMaterial map={texture} alphaMap={mascaraArredondada()} alphaTest={0.5} toneMapped={false} />
       </mesh>
 
       {/* Reflexo sutil no vidro */}
       <mesh geometry={screenGeometry} position={[0, 0.06, 0.62]}>
         <meshPhysicalMaterial
           transparent
+          alphaMap={mascaraArredondada()}
           opacity={0.06}
           roughness={0.05}
           metalness={0}
