@@ -296,6 +296,7 @@ export default function Home() {
           activeIndex={activeIndex}
           topoLivre={topoLivre}
           onEntendi={guia.entendi}
+          onProximo={guia.proximo}
           onPular={guia.pular}
         />
       )}

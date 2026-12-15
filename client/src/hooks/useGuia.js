@@ -4,17 +4,21 @@ import { aconteceu, historico, ouvir, registrar } from '../services/guiaLog'
 /**
  * GUIA — a sequência de pop-ups que ensina a usar o site.
  *
- * Cada passo é uma REGRA, não um cronômetro solto:
+ * Cada passo é uma REGRA guiada por EVENTOS (nada fecha ou avança sozinho):
  *   abreQuando → o evento do log que dispara o passo
- *   atraso     → quanto esperar depois do evento (ms)
- *   leitura    → (opcional) tempo para ler; ao fim, fecha e registra `depois`
- *   depois     → evento registrado quando o passo foi lido (encadeia o próximo)
+ *   atraso     → quanto esperar depois do evento (ms), só para a entrada
+ *   depois     → evento registrado quando a pessoa clica "Próximo"
+ *                (encadeia o passo seguinte)
+ *
+ * Botões do pop-up:
+ *   Próximo → fecha e registra `depois` (abre o próximo cartão)
+ *   Entendi → APENAS fecha o pop-up; nenhuma outra ação
  *
  * Para criar um pop-up novo: acrescente um passo aqui e o conteúdo dele
  * no GuiaPopup. Ex.: { abreQuando: 'tv:fechada', atraso: 800 }.
  */
 export const PASSOS = {
-  robos: { abreQuando: 'intro:fechada', atraso: 1000, leitura: 3000, depois: 'guia:robos-lido' },
+  robos: { abreQuando: 'intro:fechada', atraso: 1000, depois: 'guia:robos-lido' },
   'tocar-tv': { abreQuando: 'guia:robos-lido', atraso: 400 },
 }
 
@@ -78,13 +82,6 @@ export function useGuia({ bloqueado }) {
           abertoRef.current = id
           setAberto(id)
           registrar('guia:abriu', { id })
-          if (passo.leitura) {
-            agendar(() => {
-              if (abertoRef.current !== id) return // já fechou (ex.: clicou "Entendi")
-              fechar('lido')
-              registrar(passo.depois)
-            }, passo.leitura)
-          }
         }, passo.atraso)
       }
     })
@@ -96,15 +93,18 @@ export function useGuia({ bloqueado }) {
     }
   }, [agendar, fechar, podeAbrir])
 
-  // ação do usuário: "Entendi" → fecha e, se o passo encadeia outro, segue
-  const entendi = useCallback(() => {
+  // ação do usuário: "Entendi" → só tira o pop-up da tela, mais nada
+  const entendi = useCallback(() => fechar('entendi'), [fechar])
+
+  // ação do usuário: "Próximo" → fecha e dispara o evento do passo seguinte
+  const proximo = useCallback(() => {
     const id = abertoRef.current
     if (!id) return
-    fechar('entendi')
+    fechar('proximo')
     if (PASSOS[id].depois) registrar(PASSOS[id].depois)
   }, [fechar])
 
   const pular = useCallback(() => registrar('guia:pulado'), [])
 
-  return { aberto, entendi, pular }
+  return { aberto, entendi, proximo, pular }
 }

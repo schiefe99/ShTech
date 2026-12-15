@@ -20,7 +20,7 @@ const ORDEM = Object.keys(PASSOS)
  * a seta → apontando a TV (que fica à direita): assim ele não cobre a TV
  * que está pedindo para tocar.
  */
-export default function GuiaPopup({ id, characters, activeIndex, topoLivre, onEntendi, onPular }) {
+export default function GuiaPopup({ id, characters, activeIndex, topoLivre, onEntendi, onProximo, onPular }) {
   // Esc fecha como "Entendi" (teclado)
   useEffect(() => {
     const tecla = (e) => e.key === 'Escape' && onEntendi()
@@ -39,10 +39,12 @@ export default function GuiaPopup({ id, characters, activeIndex, topoLivre, onEn
       // mesmo "trilho" do rodapé: acima das setas e do selo da Netlify
       // desktop: "robos" fica acima das setas (esquerda); "tocar-tv" vai para
       // baixo da TV (a TV fica à direita, ~62% da largura)
-      className={`tv-rise pointer-events-auto absolute inset-x-4 bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+var(--selo)+3.75rem)] z-30 sm:inset-x-auto sm:left-8 sm:w-[24rem] md:left-10 lg:bottom-28 ${
+      className={`tv-rise pointer-events-auto absolute inset-x-4 bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+var(--selo)+3.75rem)] z-30 sm:inset-x-auto sm:left-8 sm:w-[24rem] md:left-10 ${
         id === 'tocar-tv'
           ? 'lg:bottom-12 lg:left-[calc(62%-12rem)] portrait:bottom-auto portrait:top-[calc(var(--topo)+0.75rem)] portrait:right-auto portrait:w-[46%] sm:portrait:w-[19rem]'
-          : ''
+          : // um pouco mais baixo que o resto do rodapé: assim não cobre o campo
+            // "Seu nome", e ainda sobra um respiro antes das setas ← →
+            'lg:bottom-[5.75rem]'
       }`}
       style={{ '--topo': `${(topoLivre ?? 0.4) * 100}%` }}
     >
@@ -105,12 +107,27 @@ export default function GuiaPopup({ id, characters, activeIndex, topoLivre, onEn
               Pular guia
             </button>
           )}
-          <button
-            onClick={onEntendi}
-            className="h-10 rounded-full bg-white px-5 text-sm font-semibold text-[#16339f] transition hover:bg-[#eaf0ff] active:scale-[0.97]"
-          >
-            Entendi
-          </button>
+          <div className="flex items-center gap-2">
+            {/* "Entendi" só tira o pop-up; "Próximo" abre o cartão seguinte */}
+            <button
+              onClick={onEntendi}
+              className={`h-10 rounded-full px-5 text-sm font-semibold transition active:scale-[0.97] ${
+                ultimo
+                  ? 'bg-white text-[#16339f] hover:bg-[#eaf0ff]'
+                  : 'border border-white/40 text-white hover:bg-white/10'
+              }`}
+            >
+              Entendi
+            </button>
+            {!ultimo && (
+              <button
+                onClick={onProximo}
+                className="h-10 rounded-full bg-white px-5 text-sm font-semibold text-[#16339f] transition hover:bg-[#eaf0ff] active:scale-[0.97]"
+              >
+                Próximo →
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
