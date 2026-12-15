@@ -7,6 +7,14 @@ body,
   height: 100%;
 }
 
+/* --selo: altura reservada para o selo "Powered by Netlify" (pílula de
+   ~37px a ~18px da borda de baixo). Só em telas menores que 1024px: no
+   desktop nada fica no canto de baixo à direita, então não precisa. */
+:root { --selo: 0px; }
+@media (max-width: 1023.98px) {
+  .com-selo { --selo: 3rem; }
+}
+
 /* celular: sem o "flash" azul ao tocar em botões, e o navegador não
    aumenta o texto sozinho ao girar a tela */
 html {
@@ -88,7 +96,7 @@ html {
      tamanho da transição. Celular: letreiros menores → áreas menores.
      .has-dock: a barra de ação está na tela → some mais cedo embaixo */
   --fade-top: 3.5rem;
-  --fade-bottom: 4.75rem;
+  --fade-bottom: calc(4.75rem + var(--selo));
   --fade-ramp: 1.75rem;
   mask-image: linear-gradient(
     to bottom,
@@ -103,14 +111,14 @@ html {
 }
 
 /* a barra de ação (ActionDock) está na tela: some antes dela */
-.tv-content.has-dock { --fade-bottom: 8.75rem; }
+.tv-content.has-dock { --fade-bottom: calc(8.75rem + var(--selo)); }
 @media (min-width: 640px) {
-  .tv-content { --fade-top: 6rem; --fade-bottom: 5rem; --fade-ramp: 3rem; }
-  .tv-content.has-dock { --fade-bottom: 9.5rem; }
+  .tv-content { --fade-top: 6rem; --fade-bottom: calc(5rem + var(--selo)); --fade-ramp: 3rem; }
+  .tv-content.has-dock { --fade-bottom: calc(9.5rem + var(--selo)); }
 }
 @media (min-width: 768px) {
   .tv-content { --fade-top: 7.5rem; --fade-ramp: 3.5rem; }
-  .tv-content.has-dock { --fade-bottom: 10.5rem; }
+  .tv-content.has-dock { --fade-bottom: calc(10.5rem + var(--selo)); }
 }
 
 /* ---------- LINHAS DA TV (somem no clique: .is-off) ---------- */

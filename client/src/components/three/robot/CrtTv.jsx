@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react'
-import { RoundedBox, Html } from '@react-three/drei'
+import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { useScreenTexture } from './useScreenTexture'
 import { screens } from './screenRegistry'
+import EnterTvCue from './EnterTvCue'
 
 /**
  * CRT TV — a cabeça do robô.
@@ -78,24 +79,10 @@ export default function CrtTv({ id, frameColor = '#c4c4c4', eyeColor, active, on
         <meshStandardMaterial color="#1a1a1d" metalness={0.4} roughness={0.6} />
       </RoundedBox>
 
-      {/* Botão "ENTRAR NA TV" impresso na moldura, à esquerda dos LEDs.
-          <Html transform> prende um elemento HTML neste ponto do 3D:
-          ele gira/inclina junto com a TV (parece parte do aparelho).
-          Só aparece no robô ativo (quando a Home passa onEnter). */}
-      {onEnter && (
-        <Html transform position={[-0.05, -0.712, 0.62]} scale={0.1} zIndexRange={[10, 0]}>
-          <button
-            onClick={onEnter}
-            onPointerEnter={() => onButtonHover?.(true)}
-            onPointerLeave={() => onButtonHover?.(false)}
-            className="tv-enter-btn"
-            style={{ '--tv-accent': eyeColor }}
-          >
-            <span className="tv-enter-dot" />
-            ENTRAR NA TV
-          </button>
-        </Html>
-      )}
+      {/* "ENTRAR NA TV" na moldura + anel pulsando em volta da tela.
+          São peças 3D (não HTML): ficam coladas na TV em qualquer
+          navegador. Só no robô ativo (quando a Home passa onEnter). */}
+      {onEnter && <EnterTvCue eyeColor={eyeColor} onEnter={onEnter} onHover={onButtonHover} />}
 
       {/* LEDs: o primeiro aceso */}
       {[0, 1, 2, 3, 4, 5].map((i) => (

@@ -155,7 +155,9 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
         <div ref={contentRef} className={`tv-content absolute inset-0 overflow-y-auto overscroll-contain ${temDock ? 'has-dock' : ''}`}>
           <div
             className={`flex min-h-full flex-col justify-center px-5 pt-24 sm:px-6 sm:pt-32 md:px-16 md:pt-44 ${
-              temDock ? 'pb-44 sm:pb-56 md:pb-64' : 'pb-28 sm:pb-32 md:pb-44'
+              temDock
+                ? 'pb-[calc(11rem+var(--selo))] sm:pb-[calc(14rem+var(--selo))] md:pb-[calc(16rem+var(--selo))]'
+                : 'pb-[calc(7rem+var(--selo))] sm:pb-[calc(8rem+var(--selo))] md:pb-[calc(11rem+var(--selo))]'
             }`}
           >
             {/* key: canal novo = componente novo (reinicia animações) */}
@@ -251,7 +253,9 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
         {/* ---------- "controle remoto" ----------
             celular: ◄ [canal atual + pontinhos] ► (5 abas não cabem lado a lado)
             a partir de 640px (sm): a lista completa de canais */}
-        <nav className="absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 flex items-center justify-center gap-2 px-3 sm:bottom-6 sm:gap-3 sm:px-4 md:bottom-9">
+        {/* + var(--selo): no celular/tablet o controle fica ACIMA do selo da
+            Netlify (canto de baixo à direita), senão o ► ficava coberto */}
+        <nav className="absolute inset-x-0 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+var(--selo))] z-10 flex items-center justify-center gap-2 px-3 sm:bottom-[calc(1.5rem+var(--selo))] sm:gap-3 sm:px-4 md:bottom-[calc(2.25rem+var(--selo))]">
           <button onClick={() => goTo(channel - 1)} className="tv-osd tv-key shrink-0" aria-label="Canal anterior">◄</button>
 
           <div className="flex min-w-0 max-w-xs flex-1 flex-col items-center gap-1 rounded-2xl bg-black/45 px-4 py-2 backdrop-blur sm:hidden">
@@ -332,7 +336,7 @@ function ActionDock({ channelId, journey, color, onConfirmLayout, onConfirmProce
   // celular: barra compacta (só o botão, ou só o aviso quando não há botão)
   // → sobra mais altura para o conteúdo do canal
   return (
-    <div className="tv-rise absolute inset-x-0 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.75rem)] z-10 flex justify-center px-3 sm:bottom-[5.5rem] sm:px-4 md:bottom-[6.5rem]">
+    <div className="tv-rise absolute inset-x-0 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.75rem+var(--selo))] z-10 flex justify-center px-3 sm:bottom-[calc(5.5rem+var(--selo))] sm:px-4 md:bottom-[calc(6.5rem+var(--selo))]">
       <div className="flex w-full max-w-2xl flex-col items-stretch gap-2 rounded-2xl bg-black/75 p-2 backdrop-blur sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3">
         <span className={`text-center text-sm text-white/90 sm:text-left sm:text-base ${botao ? 'hidden sm:inline' : 'py-1'}`}>{texto}</span>
         {botao && (

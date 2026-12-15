@@ -174,7 +174,7 @@ export default function Home() {
           safe-area: no iPhone com "notch"/barra de gestos, o conteúdo não
           fica embaixo deles (env(safe-area-inset-*) = tamanho dessas áreas) */}
       <div
-        className={`pointer-events-none absolute inset-0 flex flex-col justify-between px-5 portrait:justify-start pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] transition-opacity duration-500 sm:px-8 sm:pb-8 sm:pt-8 md:p-10 ${
+        className={`pointer-events-none absolute inset-0 flex flex-col justify-between px-5 portrait:justify-start pb-[calc(max(1.25rem,env(safe-area-inset-bottom))+var(--selo))] pt-[max(1.25rem,env(safe-area-inset-top))] transition-opacity duration-500 sm:px-8 sm:pb-[calc(2rem+var(--selo))] sm:pt-8 md:px-10 md:pt-10 lg:pb-10 ${
           uiVisivel ? 'opacity-100' : 'opacity-0'
         }`}
       >
@@ -226,11 +226,13 @@ export default function Home() {
           <span className="text-sm tabular-nums text-neutral-600">
             {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
           </span>
-          {/* celular/tablet: o botão da moldura da TV fica pequeno demais para
-              o dedo; aqui embaixo vai um botão de verdade (some no desktop) */}
+          {/* celular/tablet: botão de verdade para entrar na TV (some no
+              desktop). Fica logo ACIMA do selo da Netlify (faixa --selo) e
+              alinhado à direita com ele: mesmo formato de pílula escura e
+              borda fina, para os dois parecerem do mesmo "conjunto" */}
           <button
             onClick={() => openTv(atual)}
-            className="ml-auto flex h-11 items-center gap-2 rounded-full bg-neutral-900 pl-4 pr-5 text-sm font-medium text-white shadow-lg transition active:scale-95 lg:hidden"
+            className="ml-auto flex h-11 items-center gap-2 rounded-full border border-white/15 bg-neutral-900 pl-4 pr-5 text-sm font-medium text-white shadow-lg transition active:scale-95 lg:hidden"
             style={{ '--tv-accent': atual.eyeColor }}
           >
             <span className="tv-enter-dot !h-2 !w-2" />
