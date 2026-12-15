@@ -1,6 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
 import ChatPanel from '../components/chat/ChatPanel'
+import IntroHero from '../components/intro/IntroHero'
+import GuiaPopup from '../components/guia/GuiaPopup'
+import { useGuia } from '../hooks/useGuia'
+import { registrar } from '../services/guiaLog'
 import TvOverlay from '../components/tv/TvOverlay'
 import { useCharacters } from '../hooks/useCharacters'
 import { useSwipe } from '../hooks/useSwipe'
@@ -46,6 +50,34 @@ export default function Home() {
 
   const total = characters.length
   const activeIndex = total ? mod(step, total) : 0
+
+  // INTRO: abre ao chegar pela página inicial. Quem chega por um link
+  // direto da TV (/servico/kart) já sabe para onde vai: sem intro.
+  const [intro, setIntro] = useState(() => !tvId)
+  function fecharIntro() {
+    setIntro(false)
+    registrar('intro:fechada')
+  }
+
+  // GUIA: pop-ups em sequência. "bloqueado" = algo ocupa a tela agora
+  // (intro aberta ou TV ligando/ligada) → nenhum pop-up abre nessa hora.
+  const guia = useGuia({ bloqueado: intro || phase !== 'idle' })
+
+  // LOG: troca de robô (pelo dedo, setas ou clique). Pula o 1º render.
+  const primeiroIndice = useRef(true)
+  useEffect(() => {
+    if (primeiroIndice.current) return void (primeiroIndice.current = false)
+    if (phaseRef.current === 'idle' && total) registrar('robo:trocou', { robo: characters[activeIndex].id })
+  }, [activeIndex]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // LOG: TV ligou/desligou. Olha a URL (e não o botão) porque a TV abre
+  // de vários jeitos: botão, toque no robô, "Vamos conversar", link direto.
+  const tvAnterior = useRef(tvId)
+  useEffect(() => {
+    if (tvId && tvId !== tvAnterior.current) registrar('tv:aberta', { robo: tvId })
+    if (!tvId && tvAnterior.current) registrar('tv:fechada', { robo: tvAnterior.current })
+    tvAnterior.current = tvId
+  }, [tvId])
 
   // celular: a roda ACOMPANHA o dedo enquanto ele arrasta (drag, em
   // "passos": 0.5 = meio caminho até o próximo robô) e, ao soltar, o
@@ -129,22 +161,33 @@ export default function Home() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // A intro aparece já no carregamento (por cima): os robôs carregam atrás.
+  // Ela fica SEMPRE na mesma posição da árvore (<>{pagina}{intro}</>):
+  // se mudasse de lugar quando os robôs terminam de carregar, o React
+  // desmontaria e montaria de novo (intro reiniciada e "intro:aberta" 2×).
+  const comIntro = (pagina) => (
+    <>
+      {pagina}
+      {intro && <IntroHero onClose={fecharIntro} />}
+    </>
+  )
+
   // mesmo fundo e logo da Home: a troca para a tela pronta não "pisca"
   if (loading) {
-    return (
+    return comIntro(
       <main className="grid h-dvh place-items-center bg-gradient-to-b from-neutral-200 to-neutral-400">
         <span className="animate-pulse text-2xl font-medium tracking-tight">SHTECH®</span>
       </main>
     )
   }
-  if (error) return <p className="p-8 text-red-600">Erro: {error}</p>
+  if (error) return comIntro(<p className="p-8 text-red-600">Erro: {error}</p>)
   if (total === 0) return <p className="p-8">Nenhum personagem cadastrado.</p>
 
   const atual = characters[activeIndex]
   const tvLigada = phase === 'on' || phase === 'off'
   const uiVisivel = phase === 'idle'
 
-  return (
+  return comIntro(
     // h-dvh (dynamic viewport height): no celular, 100vh inclui a área
     // atrás da barra do navegador e cortava o rodapé; dvh é a altura VISÍVEL.
     // touch-pan-y: o navegador só rola na vertical; o gesto lateral é nosso (swipe)
@@ -198,14 +241,18 @@ export default function Home() {
             uiVisivel ? 'pointer-events-auto' : ''
           }`}
         >
-          {/* key: trocar de robô remonta o painel (zera o input) */}
-          <ChatPanel
-            key={atual.id}
-            character={atual}
-            visitorName={visitorName}
-            onNameChange={setVisitorName}
-            onOpenTv={(href) => openTv(atual, href)}
-          />
+          {/* key: trocar de robô remonta o painel (zera o input).
+              Só monta depois da intro: o robô "digita" a saudação quando a
+              pessoa já está vendo (e não escondido atrás da intro) */}
+          {!intro && (
+            <ChatPanel
+              key={atual.id}
+              character={atual}
+              visitorName={visitorName}
+              onNameChange={setVisitorName}
+              onOpenTv={(href) => openTv(atual, href)}
+            />
+          )}
         </section>
 
         <footer className={`flex items-center gap-3 sm:gap-4 portrait:mt-auto ${uiVisivel ? 'pointer-events-auto' : ''}`}>
@@ -240,6 +287,18 @@ export default function Home() {
           </button>
         </footer>
       </div>
+
+      {/* pop-up do guia da vez (some durante a transição para a TV) */}
+      {guia.aberto && uiVisivel && (
+        <GuiaPopup
+          id={guia.aberto}
+          characters={characters}
+          activeIndex={activeIndex}
+          topoLivre={topoLivre}
+          onEntendi={guia.entendi}
+          onPular={guia.pular}
+        />
+      )}
 
       {/* A TV em tela cheia (só enquanto ligada ou desligando) */}
       {tvLigada && tvCharacter && (
