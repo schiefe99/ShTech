@@ -1,26 +1,100 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PASSOS } from '../../hooks/useGuia'
 
 /**
  * POP-UP DO GUIA — um cartão azul, sem escurecer a tela (não é modal):
  * a pessoa continua vendo e mexendo nos robôs enquanto lê.
  *
- * Os dois passos usam o MESMO lugar (embaixo, logo acima das setas),
- * então um sai e o outro entra no mesmo ponto, sem "pular" pela tela.
- *   robos    → mostra a fila dos 4 robôs (o atual em destaque) e aponta
- *              para as setas ← →
- *   tocar-tv → seta para CIMA, apontando a TV do robô
+ *   robos    → embaixo, logo acima das setas: mostra a fila dos 4 robôs
+ *              (o atual em destaque) e aponta para as setas ← →
+ *   tocar-tv → embaixo da TV, seta para CIMA (posição calculada, ver useAbaixoDaTv)
  */
 const TOQUE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 const ORDEM = Object.keys(PASSOS)
 
+const SETA = 34 // espaço entre a base da TV e o cartão, onde fica a seta ↑
+const MARGEM = 16
+const ESPACO_CHEIO = 190 // abaixo disso o cartão vira a versão compacta (1 linha)
+const ALTURA_COMPACTA = 56
+// quanto a Home reserva embaixo da TV enquanto este passo está aberto
+// (a cena encolhe a TV o mínimo para caber o cartão compacto + seta)
+export const RESERVA_GUIA_TV = SETA + ALTURA_COMPACTA + 8
+const limitar = (v, min, max) => Math.min(Math.max(v, min), max)
+
 /**
- * topoLivre: onde o texto da Home termina (0 a 1, medido pela Home).
- * Na tela EM PÉ o "tocar-tv" fica logo abaixo do texto, à ESQUERDA, com
- * a seta → apontando a TV (que fica à direita): assim ele não cobre a TV
- * que está pedindo para tocar.
+ * "tocar-tv": o cartão fica ABAIXO da TV, com a seta ↑ apontando para ela.
+ *
+ * tvTela vem da cena 3D (HomeScene projeta a TV ativa na tela, 0..1):
+ *   x    → centro da TV na horizontal
+ *   base → borda de baixo da TV
+ *   topo → borda de cima da TV
+ * Com isso o cartão acompanha QUALQUER tela (celular, tablet, notebook,
+ * janela redimensionada, celular girado) sem breakpoint fixo:
+ *   - centraliza embaixo da TV, mas nunca sai pelas bordas (limitar)
+ *   - a seta segue a TV mesmo quando o cartão encosta na borda
+ *   - ocupa o lugar do rodapé (a Home esconde as setas ← → enquanto este
+ *     passo está aberto; o selo da Netlify continua livre)
+ *   - desvia do texto/campo de nome (elementos com data-guia-evitar)
+ *   - pouco espaço (celular)? vira um cartão compacto de uma linha
  */
-export default function GuiaPopup({ id, characters, activeIndex, topoLivre, onEntendi, onProximo, onPular }) {
+function useAbaixoDaTv(ativo, tvTela, cardRef) {
+  const [pos, setPos] = useState(null)
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    const pai = card?.offsetParent // o <main> (tela inteira)
+    if (!ativo || !tvTela || !pai) return setPos(null)
+
+    const calcular = () => {
+      const caixa = pai.getBoundingClientRect()
+      const W = caixa.width
+      const H = caixa.height
+      const largura = Math.min(320, W - MARGEM * 2)
+      const cx = tvTela.x * W
+      const left = limitar(cx - largura / 2, MARGEM, W - largura - MARGEM)
+
+      // o rodapé some durante este passo: o cartão pode descer até a BASE
+      // dele (que já fica acima do selo da Netlify e da barra do iPhone)
+      const rodape = document.querySelector('[data-guia-rodape]')
+      // (min: celular deitado com teclado/texto longo pode empurrar o
+      // rodapé para fora da tela; o cartão nunca passa da borda visível)
+      const limite = Math.min(rodape ? rodape.getBoundingClientRect().bottom - caixa.top : H, H - MARGEM)
+
+      const ideal = tvTela.base * H + SETA // logo abaixo da TV
+      // compacto decidido pelo ESPAÇO, não pela altura do cartão:
+      // senão encolher → sobra espaço → cresce → encolhe... (loop)
+      const compacto = limite - ideal < ESPACO_CHEIO
+      const altura = card.offsetHeight
+      // sem espaço? sobe o necessário, mas nunca acima da metade da TV
+      const meioTv = ((tvTela.topo + tvTela.base) / 2) * H + SETA
+      const top = Math.max(Math.min(ideal, limite - altura), meioTv)
+
+      // bateu no texto/campo de nome? (tela deitada: coluna da esquerda)
+      // empurra o cartão para a direita dele, se couber
+      let x = left
+      for (const el of document.querySelectorAll('[data-guia-evitar]')) {
+        const r = el.getBoundingClientRect()
+        const o = { l: r.left - caixa.left, r: r.right - caixa.left, t: r.top - caixa.top, b: r.bottom - caixa.top }
+        const bate = x < o.r && x + largura > o.l && top < o.b && top + altura > o.t
+        if (bate && o.r + 12 + largura <= W - MARGEM) x = o.r + 12
+      }
+
+      setPos({ left: x, top, largura, compacto, seta: limitar(cx - x, 28, largura - 28) })
+    }
+    calcular()
+    const ro = new ResizeObserver(calcular)
+    ro.observe(card)
+    ro.observe(pai)
+    return () => ro.disconnect()
+  }, [ativo, tvTela, cardRef])
+  return pos
+}
+
+export default function GuiaPopup({ id, characters, activeIndex, tvTela, onEntendi, onProximo, onPular }) {
+  const cardRef = useRef(null)
+  const naTv = id === 'tocar-tv'
+  const pos = useAbaixoDaTv(naTv, tvTela, cardRef)
+  const compacto = naTv && pos?.compacto
+
   // Esc fecha como "Entendi" (teclado)
   useEffect(() => {
     const tecla = (e) => e.key === 'Escape' && onEntendi()
@@ -36,51 +110,56 @@ export default function GuiaPopup({ id, characters, activeIndex, topoLivre, onEn
       role="dialog"
       aria-live="polite"
       aria-labelledby={`guia-${id}`}
-      // mesmo "trilho" do rodapé: acima das setas e do selo da Netlify
-      // desktop: "robos" fica acima das setas (esquerda); "tocar-tv" vai para
-      // baixo da TV (a TV fica à direita, ~62% da largura)
-      className={`tv-rise pointer-events-auto absolute inset-x-4 bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+var(--selo)+3.75rem)] z-30 sm:inset-x-auto sm:left-8 sm:w-[24rem] md:left-10 ${
-        id === 'tocar-tv'
-          ? 'lg:bottom-12 lg:left-[calc(62%-12rem)] portrait:bottom-auto portrait:top-[calc(var(--topo)+0.75rem)] portrait:right-auto portrait:w-[46%] sm:portrait:w-[19rem]'
-          : // um pouco mais baixo que o resto do rodapé: assim não cobre o campo
-            // "Seu nome", e ainda sobra um respiro antes das setas ← →
-            'lg:bottom-[5.75rem]'
+      ref={cardRef}
+      className={`tv-rise pointer-events-auto absolute z-30 ${
+        naTv && pos
+          ? '' // posição calculada (style abaixo)
+          : // "robos" (e o tocar-tv antes do 3D medir): trilho do rodapé,
+            // acima das setas ← → e do selo da Netlify
+            `inset-x-4 bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+var(--selo)+3.75rem)] sm:inset-x-auto sm:left-8 sm:w-[24rem] md:left-10 lg:bottom-[5.75rem] ${
+              naTv ? 'invisible' : ''
+            }`
       }`}
-      style={{ '--topo': `${(topoLivre ?? 0.4) * 100}%` }}
+      style={naTv && pos ? { left: pos.left, top: pos.top, width: pos.largura } : undefined}
     >
-      {id === 'tocar-tv' && (
-        <>
-          {/* em pé: seta → para a TV ao lado · deitada: seta ↑ para a TV acima */}
-          <span aria-hidden className="guia-seta-lado absolute -right-8 top-8 hidden text-3xl text-[#2449d8] portrait:block">
-            →
-          </span>
-          <span aria-hidden className="guia-seta absolute -top-9 left-1/2 -translate-x-1/2 text-3xl text-[#2449d8] portrait:hidden">
-            ↑
-          </span>
-        </>
+      {naTv && pos && (
+        // seta ↑ sempre no x da TV (mesmo se o cartão encostou na borda)
+        <span
+          aria-hidden
+          className="guia-seta absolute -top-9 -translate-x-1/2 text-3xl leading-none text-[var(--fib-destaque)] drop-shadow-[0_2px_6px_rgba(6,22,54,0.35)]"
+          style={{ left: pos.seta }}
+        >
+          ↑
+        </span>
       )}
 
-      <div className={`guia-card rounded-3xl ${id === 'tocar-tv' ? 'p-4 portrait:rounded-2xl' : 'p-5'}`}>
-        <p className="font-mono text-xs text-[#b9c8ff]">
-          {passo} de {ORDEM.length}
-        </p>
+      <div
+        className={`guia-card ${
+          naTv ? (compacto ? 'flex items-center justify-between gap-3 rounded-2xl py-2.5 pl-4 pr-2.5' : 'rounded-3xl p-4') : 'rounded-3xl p-5'
+        }`}
+      >
+        {!compacto && (
+          <p className="font-mono text-xs text-[var(--fib-claro-21)]">
+            {passo} de {ORDEM.length}
+          </p>
+        )}
 
         {id === 'robos' && (
           <>
             <h2 id="guia-robos" className="mt-1 text-xl font-semibold leading-tight">
               Cada robô é um serviço
             </h2>
-            <p className="mt-1.5 text-sm leading-snug text-[#dbe4ff]">
+            <p className="mt-1.5 text-sm leading-snug text-[var(--fib-claro-13)]">
               São {characters.length}, em fila. {TOQUE ? 'Deslize para o lado' : 'Use as setas ← →'} para trocar de robô.
             </p>
             {/* a "disposição": a fila dos robôs, com o que está na tela em destaque */}
-            <ol className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            <ol className="mt-3 grid grid-cols-2 gap-1.5">
               {characters.map((c, i) => (
                 <li
                   key={c.id}
                   aria-current={i === activeIndex ? 'true' : undefined}
                   className={`rounded-xl px-2.5 py-2 text-xs leading-tight transition ${
-                    i === activeIndex ? 'bg-white text-[#16339f]' : 'bg-white/10 text-[#dbe4ff]'
+                    i === activeIndex ? 'bg-[var(--fib-fundo)] text-[var(--fib-texto)]' : 'bg-white/10 text-[var(--fib-claro-13)]'
                   }`}
                 >
                   <span className="block font-semibold">{c.name}</span>
@@ -91,19 +170,21 @@ export default function GuiaPopup({ id, characters, activeIndex, topoLivre, onEn
           </>
         )}
 
-        {id === 'tocar-tv' && (
+        {naTv && (
           <>
-            <h2 id="guia-tocar-tv" className="mt-1 text-lg font-semibold leading-tight sm:text-xl">
+            <h2 id="guia-tocar-tv" className={`font-semibold leading-tight ${compacto ? 'text-base' : 'mt-1 text-lg sm:text-xl'}`}>
               {TOQUE ? 'Toque na TV para entrar' : 'Clique na TV para entrar'}
             </h2>
-            <p className="mt-1.5 text-sm leading-snug text-[#dbe4ff]">Lá dentro tem exemplos, preços e o WhatsApp.</p>
+            {!compacto && (
+              <p className="mt-1.5 text-sm leading-snug text-[var(--fib-claro-13)]">Lá dentro tem exemplos, preços e o WhatsApp.</p>
+            )}
           </>
         )}
 
-        <div className={`mt-4 flex items-center ${ultimo ? 'justify-end' : 'justify-between'}`}>
+        <div className={`flex items-center ${compacto ? 'shrink-0' : 'mt-4'} ${ultimo ? 'justify-end' : 'justify-between'}`}>
           {/* no último passo "Pular" não faz sentido: "Entendi" já encerra */}
           {!ultimo && (
-            <button onClick={onPular} className="-ml-2 rounded-full px-2 py-2 text-sm text-[#b9c8ff] hover:text-white">
+            <button onClick={onPular} className="-ml-2 rounded-full px-2 py-2 text-sm text-[var(--fib-claro-21)] hover:text-white">
               Pular guia
             </button>
           )}
@@ -113,7 +194,7 @@ export default function GuiaPopup({ id, characters, activeIndex, topoLivre, onEn
               onClick={onEntendi}
               className={`h-10 rounded-full px-5 text-sm font-semibold transition active:scale-[0.97] ${
                 ultimo
-                  ? 'bg-white text-[#16339f] hover:bg-[#eaf0ff]'
+                  ? 'bg-[var(--fib-destaque)] text-[var(--fib-azul-34)] hover:brightness-105'
                   : 'border border-white/40 text-white hover:bg-white/10'
               }`}
             >
@@ -122,7 +203,7 @@ export default function GuiaPopup({ id, characters, activeIndex, topoLivre, onEn
             {!ultimo && (
               <button
                 onClick={onProximo}
-                className="h-10 rounded-full bg-white px-5 text-sm font-semibold text-[#16339f] transition hover:bg-[#eaf0ff] active:scale-[0.97]"
+                className="h-10 rounded-full bg-[var(--fib-destaque)] px-5 text-sm font-semibold text-[var(--fib-azul-34)] transition hover:brightness-105 active:scale-[0.97]"
               >
                 Próximo →
               </button>

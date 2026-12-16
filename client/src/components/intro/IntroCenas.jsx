@@ -7,13 +7,13 @@
  * porcentagens/em: escalam junto com ele, do celular ao desktop.
  */
 
-const azul = '#2f5bff'
+const azul = 'var(--fib-azul-89)'
 
 /** moldura de navegador: barra com 3 bolinhas + endereço */
 function Navegador({ endereco, children }) {
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-[0.6em] bg-[#eef1f7] text-[#1b2333] shadow-[0_0.6em_1.6em_rgba(5,15,60,0.45)]">
-      <div className="flex items-center gap-[0.35em] border-b border-[#d7dce6] bg-[#e2e6ee] px-[0.7em] py-[0.45em]">
+    <div className="flex h-full flex-col overflow-hidden rounded-[0.6em] bg-[var(--fib-fundo)] text-[#1b2333] shadow-[0_0.6em_1.6em_rgba(6,22,54,0.5)]">
+      <div className="flex items-center gap-[0.35em] border-b border-[var(--fib-neutro-35)] bg-[#e4e9f3] px-[0.7em] py-[0.45em]">
         {['#c6ccd8', '#c6ccd8', '#c6ccd8'].map((c, i) => (
           <span key={i} className="h-[0.5em] w-[0.5em] rounded-full" style={{ background: c }} />
         ))}

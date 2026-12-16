@@ -86,7 +86,7 @@ export default function IntroHero({ onClose }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="intro-titulo"
-      className="fixed inset-0 z-50 outline-none bg-gradient-to-b from-[#c9ccd3] to-[#8e939d] p-2 sm:p-3 md:p-[18px]"
+      className="fixed inset-0 z-50 outline-none intro-moldura p-2 sm:p-3 md:p-[18px]"
     >
       <div className={`intro-tela relative h-full overflow-hidden rounded-[2rem] sm:rounded-[2.5rem] ${saindo ? 'crt-off' : ''}`}>
         {/* camadas de TV antiga (as mesmas da TV dos robôs) */}
@@ -98,9 +98,9 @@ export default function IntroHero({ onClose }) {
 
         {/* conteúdo rola se a tela for baixa demais (celular deitado) */}
         <div className="relative z-10 flex h-full flex-col overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8 sm:py-7 lg:px-14 lg:py-10">
-          <header className="flex items-center justify-between text-[#dfe7ff]">
-            <span className="text-xl font-medium tracking-tight text-white sm:text-2xl">SHTECH®</span>
-            <button onClick={() => fechar('pular')} className="-mr-2 rounded-full px-3 py-2 text-sm text-[#c4d2ff] hover:text-white">
+          <header className="flex items-center justify-between text-[var(--fib-claro-13)]">
+            <span className="font-display text-xl font-extrabold tracking-[-0.03em] text-white sm:text-2xl">SHTECH<span className="text-[var(--fib-destaque)]">®</span></span>
+            <button onClick={() => fechar('pular')} className="-mr-2 rounded-full px-3 py-2 text-sm text-[var(--fib-claro-21)] hover:text-white">
               Pular
             </button>
           </header>
@@ -108,10 +108,10 @@ export default function IntroHero({ onClose }) {
           {/* celular: tudo em coluna · desktop (lg): texto à esquerda, TV à direita */}
           <div className="my-auto grid items-center gap-4 py-3 sm:gap-6 sm:py-5 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
             <div className="max-w-xl">
-              <h1 id="intro-titulo" className="text-[1.6rem] font-semibold leading-[1.05] tracking-[-0.025em] text-white sm:text-5xl lg:text-6xl">
+              <h1 id="intro-titulo" className="text-[1.6rem] font-bold leading-[1] tracking-[-0.04em] text-white sm:text-5xl lg:text-6xl">
                 Um site que leva clientes direto para o seu WhatsApp.
               </h1>
-              <p className="mt-2 max-w-md text-[15px] leading-snug text-[#c4d2ff] sm:mt-5 sm:text-lg">
+              <p className="mt-2 max-w-md text-[15px] leading-snug text-[var(--fib-claro-13)] sm:mt-5 sm:text-lg">
                 Landing pages, lojas virtuais, sistemas e design para pequenos negócios. Do briefing ao site no ar.
               </p>
             </div>
@@ -143,14 +143,14 @@ export default function IntroHero({ onClose }) {
                       aria-label={c.titulo}
                       onClick={() => irPara(i)}
                       className={`grid h-8 w-10 place-items-center rounded-lg font-mono text-sm sm:h-9 sm:w-9 ${
-                        i === canal ? 'bg-white text-[#1636b8]' : 'text-[#c4d2ff] hover:bg-white/10'
+                        i === canal ? 'bg-[var(--fib-fundo)] text-[var(--fib-texto)]' : 'text-[var(--fib-claro-21)] hover:bg-white/10'
                       }`}
                     >
                       {i + 1}
                     </button>
                   ))}
                 </div>
-                <p className="min-h-[2.5rem] text-sm leading-snug text-[#dfe7ff] sm:min-h-[2.6rem]" aria-live="polite">
+                <p className="min-h-[2.5rem] text-sm leading-snug text-[var(--fib-claro-13)] sm:min-h-[2.6rem]" aria-live="polite">
                   <strong className="font-semibold text-white">{titulo}.</strong> {texto}
                 </p>
               </figcaption>
@@ -160,11 +160,11 @@ export default function IntroHero({ onClose }) {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
             <button
               onClick={() => fechar('botao')}
-              className="h-12 shrink-0 rounded-full bg-white px-7 text-base font-semibold text-[#1636b8] shadow-[0_10px_30px_rgba(5,15,60,0.35)] transition hover:bg-[#eaf0ff] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-white active:scale-[0.98]"
+              className="h-12 shrink-0 rounded-full bg-[var(--fib-destaque)] px-7 text-base font-semibold text-[var(--fib-azul-34)] shadow-[0_10px_30px_rgba(6,22,54,0.45)] transition hover:brightness-105 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-white active:scale-[0.98]"
             >
               Conhecer os robôs
             </button>
-            <p className="text-sm leading-snug text-[#c4d2ff] sm:max-w-sm">
+            <p className="text-sm leading-snug text-[var(--fib-claro-21)] sm:max-w-sm">
               Aqui funciona como uma TV: cada robô é um serviço. Escolha um e entre na tela dele.
             </p>
           </div>

@@ -61,7 +61,7 @@ export default function ServicePage() {
         <Link to="/" className="font-mono text-sm uppercase tracking-widest hover:underline">
           ← Robôs
         </Link>
-        <span className="text-xl font-medium tracking-tight">SHTECH®</span>
+        <span className="font-display text-xl font-extrabold tracking-[-0.03em]">SHTECH®</span>
         <a href="#planos" className="font-mono text-sm uppercase tracking-widest hover:underline">
           Planos
         </a>

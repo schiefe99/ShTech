@@ -1,5 +1,33 @@
 @import "tailwindcss";
 
+/* ---------- TIPOGRAFIA (opção B · "Ateliê") ----------
+   Fontes hospedadas NO PRÓPRIO SITE (npm @fontsource), sem chamar o
+   Google Fonts: carrega junto com o resto e não manda dados do visitante
+   para terceiros. Cada arquivo só baixa os caracteres usados (latin).
+   - Bricolage Grotesque (títulos): variante "opsz", o desenho muda com o
+     tamanho; grande fica mais apertada e com personalidade.
+   - Instrument Sans (texto): limpa e muito legível em tela pequena.
+   Antes o site usava a fonte do sistema (Segoe no Windows, SF no iPhone,
+   Roboto no Android): cada cliente via um site diferente. */
+@import "@fontsource-variable/bricolage-grotesque/opsz.css";
+@import "@fontsource-variable/instrument-sans";
+
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Instrument Sans Variable", ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  /* todo título do site usa a fonte de display (intro, nome do robô,
+     pop-ups do guia, canais da TV, página de serviço e admin) */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+  }
+}
+
 html,
 body,
 #root {
@@ -303,18 +331,69 @@ html {
   color: rgba(255, 255, 255, 0.9);
 }
 
+
+/* ---------- PALETA DA INTRO: regra de Fibonacci em HSB ----------
+   Matiz fixa 220° (azul). Saturação e brilho só com números da
+   sequência de Fibonacci abaixo de 100: 5, 8, 13, 21, 34, 55, 89.
+   Destaque = matiz + 144 (também Fibonacci) → 4°, um coral.
+   Uso 60/30/10: 60% azul (tela), 30% neutro (moldura e cartões),
+   10% destaque (só o que pede clique). */
+:root {
+  --fib-principal: #6690e3; /* H220 S55 B89 */
+  --fib-texto:     #0f398c; /* H220 S89 B55 (inverte o principal) */
+  --fib-fundo:     #f2f6ff; /* H220 S5  B100 */
+  --fib-destaque:  #e36e66; /* H4   S55 B89 (220 + 144) */
+
+  --fib-azul-89: #195ce3;   /* H220 S89 B89 */
+  --fib-azul-55: #0f398c;   /* H220 S89 B55 */
+  --fib-azul-34: #0a2357;   /* H220 S89 B34 */
+  --fib-azul-21: #061636;   /* H220 S89 B21 */
+
+  --fib-claro-13: #dee9ff;  /* H220 S13 B100: texto de apoio sobre o azul */
+  --fib-claro-21: #c9dbff;  /* H220 S21 B100: texto terciário */
+
+  --fib-neutro-0:   #f2f6ff; /* S5  B100 */
+  --fib-neutro-35:  #d1d7e3; /* S8  B89 */
+  --fib-neutro-70:  #a9b1c2; /* S13 B76 */
+  --fib-neutro-100: #7a808c; /* S13 B55 */
+}
+
 /* ---------- INTRO: a tela azul de VHS ----------
    azul "de fita" no centro, mais escuro nas bordas (o vidro curvo da TV
    faz o resto com .tv-glass). Cores do guia: cinza + azul. */
 .intro-tela {
-  background:
-    radial-gradient(ellipse 90% 70% at 50% 40%, #2a4fe0 0%, #1a3bc2 55%, #0f2585 100%);
+  /* 60% da intro (regra 60/30/10). Degradê de 4 pontos: todas as paradas
+     com saturação 89, só o brilho cai (89 → 55 → 34 → 21). Assim o meio
+     não fica "cinza e sujo" como num degradê de 2 cores. */
+  background: radial-gradient(
+    ellipse 90% 72% at 50% 38%,
+    var(--fib-azul-89) 0%,
+    var(--fib-azul-55) 35%,
+    var(--fib-azul-34) 70%,
+    var(--fib-azul-21) 100%
+  );
   color: #fff;
+}
+/* 30%: moldura de plástico cinza-azulado (mesma matiz, saturação 5 → 13) */
+.intro-moldura {
+  background: linear-gradient(
+    180deg,
+    var(--fib-neutro-0) 0%,
+    var(--fib-neutro-35) 35%,
+    var(--fib-neutro-70) 70%,
+    var(--fib-neutro-100) 100%
+  );
 }
 
 /* ---------- GUIA: cartões dos pop-ups ---------- */
 .guia-card {
-  background: linear-gradient(160deg, #2449d8 0%, #16339f 100%);
+  background: linear-gradient(
+    160deg,
+    var(--fib-azul-89) 0%,
+    var(--fib-azul-55) 35%,
+    var(--fib-azul-34) 70%,
+    var(--fib-azul-21) 100%
+  );
   color: #fff;
   box-shadow: 0 18px 50px rgba(8, 20, 70, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }

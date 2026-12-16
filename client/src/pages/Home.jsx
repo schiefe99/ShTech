@@ -1,8 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
 import ChatPanel from '../components/chat/ChatPanel'
 import IntroHero from '../components/intro/IntroHero'
-import GuiaPopup from '../components/guia/GuiaPopup'
+import GuiaPopup, { RESERVA_GUIA_TV } from '../components/guia/GuiaPopup'
 import { useGuia } from '../hooks/useGuia'
 import { registrar } from '../services/guiaLog'
 import TvOverlay from '../components/tv/TvOverlay'
@@ -63,6 +63,26 @@ export default function Home() {
   // (intro aberta ou TV ligando/ligada) → nenhum pop-up abre nessa hora.
   const guia = useGuia({ bloqueado: intro || phase !== 'idle' })
 
+  // GUIA "toque na TV": reserva espaço embaixo da TV para o cartão.
+  // fundoLivre = até onde a TV pode descer (0..1), medido pela base do
+  // rodapé (que já respeita o selo da Netlify e a barra do iPhone)
+  const guiaNaTv = guia.aberto === 'tocar-tv' && phase === 'idle'
+  const rodapeRef = useRef(null)
+  const [fundoLivre, setFundoLivre] = useState(null)
+  useLayoutEffect(() => {
+    const rodape = rodapeRef.current
+    if (!guiaNaTv || !rodape) return setFundoLivre(null)
+    const medir = () => {
+      const tela = rodape.closest('main').getBoundingClientRect()
+      const base = Math.min(rodape.getBoundingClientRect().bottom - tela.top, tela.height - 16) // nunca fora da tela
+      const fim = (base - RESERVA_GUIA_TV) / tela.height
+      setFundoLivre(Math.round(fim * 100) / 100)
+    }
+    medir()
+    window.addEventListener('resize', medir)
+    return () => window.removeEventListener('resize', medir)
+  }, [guiaNaTv])
+
   // LOG: troca de robô (pelo dedo, setas ou clique). Pula o 1º render.
   const primeiroIndice = useRef(true)
   useEffect(() => {
@@ -97,6 +117,8 @@ export default function Home() {
   // Callback ref: roda quando a <section> aparece (ela só existe depois
   // que os robôs carregam) e o ResizeObserver avisa a cada mudança de tamanho.
   const [topoLivre, setTopoLivre] = useState(null)
+  // onde a TV ativa está na tela (0..1), calculado pela cena 3D → guia
+  const [tvTela, setTvTela] = useState(null)
   const observador = useRef(null)
   const medirTexto = useCallback((el) => {
     observador.current?.disconnect()
@@ -176,7 +198,7 @@ export default function Home() {
   if (loading) {
     return comIntro(
       <main className="grid h-dvh place-items-center bg-gradient-to-b from-neutral-200 to-neutral-400">
-        <span className="animate-pulse text-2xl font-medium tracking-tight">SHTECH®</span>
+        <span className="font-display animate-pulse text-2xl font-extrabold tracking-[-0.03em]">SHTECH®</span>
       </main>
     )
   }
@@ -186,6 +208,7 @@ export default function Home() {
   const atual = characters[activeIndex]
   const tvLigada = phase === 'on' || phase === 'off'
   const uiVisivel = phase === 'idle'
+
 
   return comIntro(
     // h-dvh (dynamic viewport height): no celular, 100vh inclui a área
@@ -204,6 +227,8 @@ export default function Home() {
             step={step}
             drag={drag}
             topoLivre={topoLivre}
+            onTvTela={setTvTela}
+            fundoLivre={fundoLivre}
             phase={phase}
             tvCharacter={tvCharacter}
             onSelect={(s) => phase === 'idle' && setStep(s)}
@@ -222,7 +247,7 @@ export default function Home() {
         }`}
       >
         <header className="flex items-center justify-between">
-          <span className="text-xl font-medium tracking-tight sm:text-2xl">SHTECH®</span>
+          <span className="font-display text-xl font-extrabold tracking-[-0.03em] sm:text-2xl">SHTECH®</span>
           <button
             onClick={() => openTv(atual)}
             className={`-mr-2 rounded-full px-2 py-2 text-base hover:underline sm:text-xl ${uiVisivel ? 'pointer-events-auto' : ''}`}
@@ -237,6 +262,7 @@ export default function Home() {
             altura, com o robô à direita (o layout do desktop) */}
         <section
           ref={medirTexto}
+          data-guia-evitar
           className={`max-w-[46%] lg:max-w-md portrait:mt-4 portrait:min-h-[12.75rem] portrait:max-w-md sm:portrait:mt-10 ${
             uiVisivel ? 'pointer-events-auto' : ''
           }`}
@@ -255,7 +281,16 @@ export default function Home() {
           )}
         </section>
 
-        <footer className={`flex items-center gap-3 sm:gap-4 portrait:mt-auto ${uiVisivel ? 'pointer-events-auto' : ''}`}>
+        {/* enquanto o guia "toque na TV" está aberto o rodapé some e o
+            cartão do guia ocupa o lugar dele, embaixo da TV */}
+        <footer
+          ref={rodapeRef}
+          data-guia-rodape
+          inert={guiaNaTv ? '' : undefined}
+          className={`flex items-center gap-3 transition-opacity duration-300 sm:gap-4 portrait:mt-auto ${
+            guiaNaTv ? 'opacity-0' : uiVisivel ? 'pointer-events-auto' : ''
+          }`}
+        >
           <button
             onClick={() => setStep((s) => s - 1)}
             aria-label="Robô anterior"
@@ -295,6 +330,7 @@ export default function Home() {
           characters={characters}
           activeIndex={activeIndex}
           topoLivre={topoLivre}
+          tvTela={tvTela}
           onEntendi={guia.entendi}
           onProximo={guia.proximo}
           onPular={guia.pular}

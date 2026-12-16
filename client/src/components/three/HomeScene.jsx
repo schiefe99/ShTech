@@ -44,14 +44,42 @@ const CENTRO = -0.2 // altura para onde a câmera olha (CameraRig HOME_LOOK)
 const TV = { largura: 2.3, altura: 1.82 } // moldura da TV (CrtTv)
 const FOLGA = 0.38 // espaço entre o fim do texto e o topo da TV (a cabeça inclina e "sobe" um canto)
 
-function composicao(aspect, topoLivre) {
-  if (aspect >= 1) return { pos: [1.0, 0.1, 0], scale: 1.25, wheel: null }
+// fração da tela (0..1) → altura no plano dos robôs
+const yDaTela = (f) => CENTRO + VISTA - f * VISTA * 2
+
+/**
+ * fundoLivre (opcional): até onde a TV pode descer (0..1). A Home manda
+ * enquanto o guia "toque na TV" está aberto, para sobrar espaço para o
+ * cartão + seta EMBAIXO da TV. A TV encolhe/sobe só o necessário e volta
+ * ao normal quando o guia fecha (o damp faz a transição suave).
+ */
+function composicao(aspect, topoLivre, fundoLivre) {
+  if (aspect >= 1) {
+    let y = 0.1
+    let scale = 1.25
+    if (fundoLivre != null) {
+      const yFundo = yDaTela(fundoLivre)
+      const yTeto = CENTRO + VISTA - 0.45 // fica abaixo do cabeçalho (SHTECH / Vamos conversar)
+      // 1º sobe a TV; se não couber, encolhe entre o teto e o fundo
+      y = Math.max(y, yFundo + (TV.altura / 2) * scale)
+      if (y + (TV.altura / 2) * scale > yTeto) {
+        scale = Math.max(0.6, (yTeto - yFundo) / TV.altura)
+        y = (yTeto + yFundo) / 2
+      }
+    }
+    return { pos: [1.0, y, 0], scale, wheel: null }
+  }
 
   const meiaLargura = VISTA * aspect
   const yTopoLivre = CENTRO + VISTA - (topoLivre ?? 0.4) * VISTA * 2
   const alturaLivre = yTopoLivre - (CENTRO - VISTA)
 
-  const scale = Math.min((0.62 * meiaLargura * 2) / TV.largura, (0.46 * alturaLivre) / TV.altura, 0.95)
+  let scale = Math.min((0.62 * meiaLargura * 2) / TV.largura, (0.46 * alturaLivre) / TV.altura, 0.95)
+  if (fundoLivre != null) {
+    // a TV começa logo abaixo do texto; o fundo dela não passa de yFundo
+    const caber = (yTopoLivre - FOLGA - yDaTela(fundoLivre)) / TV.altura
+    scale = Math.max(0.35, Math.min(scale, caber))
+  }
   const y = yTopoLivre - FOLGA - (TV.altura / 2) * scale // centro da TV
   const x = 0.12 * meiaLargura // um pouco à direita do centro
 
@@ -64,10 +92,21 @@ function composicao(aspect, topoLivre) {
   }
 }
 
-function Stage({ characters, step, drag, topoLivre, phase, tvCharacter, onSelect, onEnter, onArrive }) {
+// onde a TV ativa aparece NA TELA (para o guia apontar para ela).
+// O robô ativo fica no centro do grupo; a TV tem ~1.82 de altura, então a
+// borda de baixo está a meia altura (0.91) abaixo do centro, vezes a escala.
+const _ponto = new THREE.Vector3()
+function projetar(x, y, camera) {
+  _ponto.set(x, y, 0).project(camera) // 3D → -1..1 na tela
+  return { x: (_ponto.x + 1) / 2, y: (1 - _ponto.y) / 2 } // → 0..1 (0 = topo/esquerda)
+}
+
+function Stage({ characters, step, drag, topoLivre, fundoLivre, phase, tvCharacter, onSelect, onEnter, onArrive, onTvTela }) {
   const aspect = useThree((s) => s.size.width / s.size.height)
-  const alvo = composicao(aspect, topoLivre)
+  const camera = useThree((s) => s.camera)
+  const alvo = composicao(aspect, topoLivre, fundoLivre)
   const grupo = useRef()
+  const ultimo = useRef(null)
 
   // girou o celular / redimensionou a janela? a roda DESLIZA até a nova
   // posição em vez de pular (damp = aproxima suavemente a cada frame)
@@ -78,6 +117,19 @@ function Stage({ characters, step, drag, topoLivre, phase, tvCharacter, onSelect
     g.position.x = d(g.position.x, alvo.pos[0], 4, delta)
     g.position.y = d(g.position.y, alvo.pos[1], 4, delta)
     g.scale.setScalar(d(g.scale.x, alvo.scale, 4, delta))
+
+    // avisa a Home só quando a TV mexe de verdade (> 0.3% da tela):
+    // nada de setState a cada frame, que re-renderizaria a página toda
+    if (!onTvTela) return
+    const meia = (TV.altura / 2) * g.scale.x
+    const base = projetar(g.position.x, g.position.y - meia, camera)
+    const topo = projetar(g.position.x, g.position.y + meia, camera)
+    const novo = { x: base.x, base: base.y, topo: topo.y }
+    const u = ultimo.current
+    if (!u || Math.abs(u.x - novo.x) > 0.003 || Math.abs(u.base - novo.base) > 0.003 || Math.abs(u.topo - novo.topo) > 0.003) {
+      ultimo.current = novo
+      onTvTela(novo)
+    }
   })
 
   return (
