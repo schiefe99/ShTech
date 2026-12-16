@@ -7,7 +7,50 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- cor da barra do navegador no celular (combina com o fundo da Home) -->
     <meta name="theme-color" content="#e5e5e5" />
-    <title>SHTECH — Desenvolvimento Web</title>
+    <title>SHTECH — Sites, landing pages e lojas virtuais para pequenos negócios</title>
+
+    <!-- GOOGLE: o texto que aparece embaixo do título na busca -->
+    <meta name="description" content="Landing pages, lojas virtuais, sistemas e design para pequenos negócios. Um site rápido, bonito e que leva clientes direto para o seu WhatsApp. Pronto em até 36h." />
+
+    <!-- ÍCONES: aba do navegador e tela inicial do iPhone -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- COMPARTILHAMENTO (WhatsApp, Instagram, Facebook, LinkedIn):
+         título, texto e imagem do "cartãozinho" do link.
+         A imagem precisa de endereço completo (com https://). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="SHTECH" />
+    <meta property="og:url" content="https://www.shtechbr.com.br/" />
+    <meta property="og:title" content="SHTECH — Um site que leva clientes direto para o seu WhatsApp" />
+    <meta property="og:description" content="Landing pages, lojas virtuais, sistemas e design para pequenos negócios. Do briefing ao site no ar." />
+    <meta property="og:image" content="https://www.shtechbr.com.br/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SHTECH: um site que leva clientes direto para o seu WhatsApp" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- DADOS ESTRUTURADOS: diz ao Google que isto é uma empresa de serviços -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "ProfessionalService",
+        "name": "SHTECH",
+        "url": "https://www.shtechbr.com.br/",
+        "logo": "https://www.shtechbr.com.br/apple-touch-icon.png",
+        "image": "https://www.shtechbr.com.br/og-image.png",
+        "description": "Landing pages, lojas virtuais, sistemas e design para pequenos negócios.",
+        "telephone": "+55 11 93275-8093",
+        "areaServed": "BR",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "contactType": "sales",
+          "url": "https://wa.me/5511932758093",
+          "availableLanguage": "Portuguese"
+        }
+      }
+    </script>
     <script>
       // PREFETCH: pede os robôs à API JÁ, enquanto o navegador ainda baixa
       // o JavaScript do site. Sem isso, a busca só começava depois que o

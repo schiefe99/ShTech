@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- tela de TV arredondada no azul da marca, com o "S" e o ponto coral -->
+  <rect width="64" height="64" rx="14" fill="#0f398c"/>
+  <text x="29" y="47" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="42" fill="#ffffff">S</text>
+  <circle cx="50" cy="44" r="5" fill="#e36e66"/>
+</svg>
