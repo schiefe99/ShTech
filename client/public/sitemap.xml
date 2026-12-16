@@ -2,9 +2,9 @@
 <!-- Páginas que o Google deve conhecer. Criou um serviço novo
      (/servico/<id>)? Acrescente um <url> aqui. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://shtechbr.com.br/</loc><priority>1.0</priority></url>
-  <url><loc>https://shtechbr.com.br/servico/luma</loc><priority>0.8</priority></url>
-  <url><loc>https://shtechbr.com.br/servico/kart</loc><priority>0.8</priority></url>
-  <url><loc>https://shtechbr.com.br/servico/core</loc><priority>0.8</priority></url>
-  <url><loc>https://shtechbr.com.br/servico/pixel</loc><priority>0.8</priority></url>
+  <url><loc>https://www.shtechbr.com.br/</loc><priority>1.0</priority></url>
+  <url><loc>https://www.shtechbr.com.br/servico/luma</loc><priority>0.8</priority></url>
+  <url><loc>https://www.shtechbr.com.br/servico/kart</loc><priority>0.8</priority></url>
+  <url><loc>https://www.shtechbr.com.br/servico/core</loc><priority>0.8</priority></url>
+  <url><loc>https://www.shtechbr.com.br/servico/pixel</loc><priority>0.8</priority></url>
 </urlset>

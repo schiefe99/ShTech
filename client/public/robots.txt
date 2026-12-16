@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 
-Sitemap: https://shtechbr.com.br/sitemap.xml
+Sitemap: https://www.shtechbr.com.br/sitemap.xml
