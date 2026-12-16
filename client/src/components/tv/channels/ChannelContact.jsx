@@ -46,8 +46,8 @@ export default function ChannelContact({ character, visitorName, whatsHref, onEx
         href={href}
         target="_blank"
         rel="noreferrer"
-        className="mt-10 rounded-full px-10 py-4 text-lg font-medium text-black transition hover:scale-105"
-        style={{ background: character.eyeColor, boxShadow: `0 0 40px ${character.eyeColor}66` }}
+        // rb-cta: os 10% de destaque da paleta (a cor "oposta" à do robô)
+        className="rb-cta mt-10 rounded-full px-10 py-4 text-lg font-semibold"
       >
         Falar no WhatsApp
       </a>

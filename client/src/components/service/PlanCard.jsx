@@ -10,17 +10,21 @@ const brl = (n) =>
  * onSelect (opcional): se vier, o botão ESCOLHE o plano (jornada da TV)
  *                      em vez de abrir o WhatsApp direto
  * selected: este plano já foi escolhido (mostra "✓ Escolhido")
+ *
+ * Cores: paleta do robô (--rb-*), definida por quem usa o card (TV ou
+ * página do serviço). Plano em destaque = card claro (fundo da paleta)
+ * com o botão no destaque (10%); escolhido = anel na cor de destaque.
  */
 export default function PlanCard({ plan, character, demosInclusas = 0, onSelect, selected = false }) {
   const destaque = plan.highlight
   const mensagem = `Olá! Tenho interesse no plano "${plan.name}" para ${character.role}.`
-  const btnClass = destaque ? 'bg-black text-white hover:bg-black/80' : 'bg-white text-black hover:bg-white/90'
+  const btnClass = destaque ? 'rb-cta font-semibold' : 'border border-white/30 text-white hover:bg-white/10'
 
   return (
     <div
-      style={selected ? { boxShadow: `0 0 0 3px ${character.eyeColor}` } : undefined}
+      style={selected ? { boxShadow: '0 0 0 3px var(--rb-destaque, #fff)' } : undefined}
       className={`flex flex-col rounded-3xl p-6 sm:p-8 ${
-        destaque ? 'bg-white text-black' : 'border border-white/15 bg-white/[0.03]'
+        destaque ? 'bg-[var(--rb-fundo,#fff)] text-[var(--rb-tela-100,#000)]' : 'tv-card'
       }`}
     >
       {/* flex-wrap: em card estreito o selo desce para a linha de baixo
@@ -28,7 +32,7 @@ export default function PlanCard({ plan, character, demosInclusas = 0, onSelect,
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-2xl font-medium">{plan.name}</h3>
         {destaque && (
-          <span className="whitespace-nowrap rounded-full bg-black px-3 py-1 text-xs text-white">Mais escolhido</span>
+          <span className="whitespace-nowrap rounded-full bg-[var(--rb-tela-100,#000)] px-3 py-1 text-xs text-white">Mais escolhido</span>
         )}
       </div>
       <p className={`mt-2 ${destaque ? 'text-black/60' : 'text-white/60'}`}>{plan.tagline}</p>
@@ -59,7 +63,7 @@ export default function PlanCard({ plan, character, demosInclusas = 0, onSelect,
       <ul className="mt-8 space-y-3">
         {plan.features.map((f) => (
           <li key={f} className="flex gap-3">
-            <span style={{ color: destaque ? '#000' : character.eyeColor }}>✓</span> {f}
+            <span className={destaque ? 'text-[var(--rb-texto,#000)]' : 'text-[var(--rb-principal,#fff)]'}>✓</span> {f}
           </li>
         ))}
         {plan.limits.map((l) => (

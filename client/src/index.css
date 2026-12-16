@@ -83,7 +83,16 @@ html {
   inset: 8px;
   overflow: hidden;
   border-radius: 2rem;
-  background: radial-gradient(ellipse at 50% 45%, #4a4f57 0%, #33373d 45%, #1c1e22 100%);
+  /* 60%: a cor do robô (paleta em utils/paleta.js). 4 pontos com
+     saturação 89, só o brilho cai: o meio não acinzenta.
+     Sem paleta (fallback) continua o vidro cinza de antes. */
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    var(--rb-tela-0, #4a4f57) 0%,
+    var(--rb-tela-35, #33373d) 35%,
+    var(--rb-tela-70, #26292e) 70%,
+    var(--rb-tela-100, #1c1e22) 100%
+  );
   color: #fff;
   box-shadow: inset 0 0 140px rgba(0, 0, 0, 0.7), 0 0 0 2px #111;
   transform-origin: center;
@@ -95,26 +104,114 @@ html {
   .tv-screen { inset: 18px; }
 }
 
-/* ---------- cores do robô (a TV define --tv-accent) ----------
-   color-mix mistura a cor do robô com branco/transparente:
-   dá tons mais claros ou translúcidos sem precisar calcular no JS */
+/* ---------- cores do robô (paleta --rb-*, ver utils/paleta.js) ----------
+   Quem define as variáveis: a Home (robô da vez), a TV e a página do
+   serviço. Os fallbacks (depois da vírgula) mantêm o visual antigo se
+   algum lugar ainda não tiver paleta. */
 .tv-accent-text {
-  color: color-mix(in srgb, var(--tv-accent) 65%, white);
+  color: var(--rb-claro-34, color-mix(in srgb, var(--tv-accent) 65%, white));
 }
 
-/* card interativo na cor do robô (tom claro e translúcido) */
+/* 30%: card neutro (vidro levemente tingido pela cor do robô) */
 .tv-card {
-  border: 1px solid color-mix(in srgb, var(--tv-accent) 40%, transparent);
-  background: color-mix(in srgb, var(--tv-accent) 14%, rgba(255, 255, 255, 0.04));
+  border: 1px solid color-mix(in srgb, var(--rb-claro-21, var(--tv-accent)) 22%, transparent);
+  background: color-mix(in srgb, var(--rb-claro-13, var(--tv-accent)) 8%, transparent);
   border-radius: 1.25rem;
   transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 }
 .tv-card:hover {
   transform: translateY(-6px);
-  border-color: color-mix(in srgb, var(--tv-accent) 75%, white);
-  background: color-mix(in srgb, var(--tv-accent) 26%, rgba(255, 255, 255, 0.06));
-  box-shadow: 0 14px 40px -12px color-mix(in srgb, var(--tv-accent) 60%, transparent);
+  border-color: var(--rb-principal, var(--tv-accent));
+  background: color-mix(in srgb, var(--rb-claro-13, var(--tv-accent)) 14%, transparent);
+  box-shadow: 0 14px 40px -12px color-mix(in srgb, var(--rb-principal, var(--tv-accent)) 60%, transparent);
 }
+
+/* 10%: botão de ação principal (WhatsApp, "Quero este layout"...) */
+.rb-cta {
+  background: var(--rb-destaque, var(--tv-accent));
+  color: var(--rb-sobre-destaque, #000);
+  box-shadow: 0 12px 34px -10px color-mix(in srgb, var(--rb-destaque, var(--tv-accent)) 70%, transparent);
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.rb-cta:hover { transform: scale(1.04); filter: brightness(1.06); }
+.rb-cta:active { transform: scale(0.97); }
+.rb-cta:focus-visible { outline: 3px solid var(--rb-claro-34, #fff); outline-offset: 3px; }
+
+/* ---------- CARDS INTERATIVOS (CardsInterativos.jsx) ----------
+   Abas + painel grande, como o "monitor" da intro. A barrinha da aba
+   ativa enche em --dur (troca automática) e pausa com o mouse em cima. */
+.rb-aba {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--rb-claro-21, #fff) 18%, transparent);
+  background: color-mix(in srgb, var(--rb-claro-13, #fff) 5%, transparent);
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+.rb-aba:hover { background: color-mix(in srgb, var(--rb-claro-13, #fff) 10%, transparent); }
+.rb-aba[aria-selected='true'] {
+  border-color: var(--rb-principal, #fff);
+  background: color-mix(in srgb, var(--rb-principal, #fff) 18%, transparent);
+}
+.rb-aba-barra {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: var(--rb-principal, #fff);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.rb-aba[aria-selected='true'] .rb-aba-barra { animation: rb-enche var(--dur, 5s) linear forwards; }
+.rb-pausado .rb-aba-barra { animation-play-state: paused !important; }
+.rb-estatico .rb-aba[aria-selected='true'] .rb-aba-barra { animation: none; transform: scaleX(1); }
+@keyframes rb-enche { to { transform: scaleX(1); } }
+
+/* celular: aba sem número nem título → vira um traço fino que enche
+   (estilo stories). O botão continua com 44px de altura para o dedo. */
+@media (max-width: 767.98px) {
+  .rb-aba.rb-segmento,
+  .rb-aba.rb-segmento:hover,
+  .rb-aba.rb-segmento[aria-selected='true'] {
+    border-color: transparent;
+    background: transparent;
+  }
+  .rb-aba.rb-segmento::before,
+  .rb-aba.rb-segmento .rb-aba-barra {
+    inset: 50% 0 auto 0;
+    height: 4px;
+    margin-top: -2px;
+    border-radius: 9999px;
+  }
+  .rb-aba.rb-segmento::before {
+    content: '';
+    position: absolute;
+    background: color-mix(in srgb, var(--rb-claro-13, #fff) 22%, transparent);
+  }
+}
+
+.rb-painel {
+  border: 1px solid color-mix(in srgb, var(--rb-claro-21, #fff) 22%, transparent);
+  /* degradê de 4 pontos também no painel: da cor clara para a tela */
+  background:
+    radial-gradient(ellipse 80% 90% at 85% 15%,
+      color-mix(in srgb, var(--rb-principal, #fff) 30%, transparent) 0%,
+      color-mix(in srgb, var(--rb-principal, #fff) 14%, transparent) 35%,
+      color-mix(in srgb, var(--rb-tela-0, #000) 20%, transparent) 70%,
+      transparent 100%),
+    color-mix(in srgb, var(--rb-claro-13, #fff) 6%, transparent);
+}
+/* número gigante do painel, com o degradê de 4 pontos no texto */
+.rb-numero {
+  background: linear-gradient(180deg, var(--rb-claro-13, #fff) 0%, var(--rb-claro-34, #ccc) 35%, var(--rb-principal, #999) 70%, var(--rb-tela-0, #333) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@keyframes rb-troca {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+.rb-troca { animation: rb-troca 0.45s ease-out both; }
+
 
 /* texto com leve brilho de fósforo.
    mask-image: o conteúdo SOME num degradê antes de chegar no letreiro
@@ -306,26 +403,26 @@ html {
 }
 .tv-input::placeholder { color: rgba(255, 255, 255, 0.55); }
 .tv-input:focus {
-  border-color: color-mix(in srgb, var(--tv-accent) 80%, white);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tv-accent) 25%, transparent);
+  border-color: var(--rb-principal, color-mix(in srgb, var(--tv-accent) 80%, white));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--rb-principal, var(--tv-accent)) 25%, transparent);
 }
 
 /* card escolhido no canal Layouts */
 .tv-card { cursor: default; }
 .tv-card[role='button'] { cursor: pointer; }
 .tv-card.is-picked {
-  border-color: var(--tv-accent);
-  box-shadow: 0 0 0 2px var(--tv-accent), 0 14px 40px -12px var(--tv-accent);
+  border-color: var(--rb-destaque, var(--tv-accent));
+  box-shadow: 0 0 0 2px var(--rb-destaque, var(--tv-accent)), 0 14px 40px -12px var(--rb-destaque, var(--tv-accent));
 }
 
 /* jornada: etapa concluída no indicador do topo e "chips" do resumo */
 .tv-step-done {
-  background: color-mix(in srgb, var(--tv-accent) 35%, rgba(0, 0, 0, 0.35));
+  background: color-mix(in srgb, var(--rb-principal, var(--tv-accent)) 35%, rgba(0, 0, 0, 0.35));
   color: #fff;
 }
 .tv-chip {
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--rb-claro-13, #fff) 12%, transparent);
   padding: 0.4rem 0.9rem;
   font-size: 0.875rem;
   color: rgba(255, 255, 255, 0.9);

@@ -6,6 +6,7 @@ import { useDemos } from '../../hooks/useDemos'
 import { useJourney } from '../../hooks/useJourney'
 import { layoutKeyFromUrl } from '../../data/layoutPresets'
 import { useSwipe } from '../../hooks/useSwipe'
+import { gerarPaleta } from '../../utils/paleta'
 
 /**
  * TV OVERLAY — a tela da TV ocupando o site.
@@ -140,7 +141,8 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
       <div
         {...swipe}
         className={`tv-screen ${phase === 'off' ? 'crt-off' : 'crt-on'}`}
-        style={{ '--tv-accent': character.eyeColor }}
+        // paleta do robô (--rb-*): fundo, cards e botões da TV inteira
+        style={gerarPaleta(character.eyeColor).vars}
         // a animação de desligar terminou → avisa a Home
         onAnimationEnd={(e) => e.animationName === 'crt-off' && onTurnedOff()}
         // clicou em qualquer lugar da tela → some com as linhas
@@ -197,7 +199,9 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
         </div>
 
         <div className="tv-osd absolute right-5 top-5 flex items-center gap-4 text-right text-sm sm:right-8 sm:top-7 md:right-12 md:top-9 md:text-base">
-          <span className="hidden opacity-80 sm:block">
+          {/* lg–2xl: o indicador de etapas (no meio) ocupa esse espaço →
+              o nome some para não encavalar ("ContatoUMA") */}
+          <span className="hidden opacity-80 sm:block lg:hidden 2xl:block">
             {character.name} · {character.role.toUpperCase()}
           </span>
           {/* min-h-10: alvo de toque confortável para o dedo (≥ 40px) */}
@@ -245,7 +249,6 @@ export default function TvOverlay({ character, phase, visitorName, whatsHref, on
         <ActionDock
           channelId={channels[channel].id}
           journey={journey}
-          color={character.eyeColor}
           onConfirmLayout={confirmLayout}
           onConfirmProcess={confirmProcess}
         />
@@ -328,7 +331,7 @@ function acaoDaEtapa(channelId, journey, handlers = {}) {
  * de "próximo passo"; nos outros canais a barra não aparece.
  * Celular: texto em cima e botão largura total embaixo (fácil de tocar).
  */
-function ActionDock({ channelId, journey, color, onConfirmLayout, onConfirmProcess }) {
+function ActionDock({ channelId, journey, onConfirmLayout, onConfirmProcess }) {
   const acao = acaoDaEtapa(channelId, journey, { onConfirmLayout, onConfirmProcess })
   if (!acao) return null
   const { texto, botao } = acao
@@ -342,8 +345,7 @@ function ActionDock({ channelId, journey, color, onConfirmLayout, onConfirmProce
         {botao && (
           <button
             onClick={botao.onClick}
-            className="min-h-11 truncate rounded-full px-6 py-2.5 font-medium text-black transition hover:scale-105 active:scale-95"
-            style={{ background: color }}
+            className="rb-cta min-h-11 truncate rounded-full px-6 py-2.5 font-semibold"
           >
             <span className="sm:hidden">{botao.curto ?? botao.label}</span>
             <span className="hidden sm:inline">{botao.label}</span>
