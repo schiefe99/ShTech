@@ -67,6 +67,9 @@ export default function Home() {
   // fundoLivre = até onde a TV pode descer (0..1), medido pela base do
   // rodapé (que já respeita o selo da Netlify e a barra do iPhone)
   const guiaNaTv = guia.aberto === 'tocar-tv' && phase === 'idle'
+  // tela muito baixa: o 1º pop-up pede as setas ← → emprestadas (GuiaPopup)
+  const [rodapeDoGuia, setRodapeDoGuia] = useState(false)
+  const rodapeOculto = guiaNaTv || (rodapeDoGuia && guia.aberto === 'robos')
   const rodapeRef = useRef(null)
   const [fundoLivre, setFundoLivre] = useState(null)
   useLayoutEffect(() => {
@@ -242,7 +245,7 @@ export default function Home() {
           safe-area: no iPhone com "notch"/barra de gestos, o conteúdo não
           fica embaixo deles (env(safe-area-inset-*) = tamanho dessas áreas) */}
       <div
-        className={`pointer-events-none absolute inset-0 flex flex-col justify-between px-5 portrait:justify-start pb-[calc(max(1.25rem,env(safe-area-inset-bottom))+var(--selo))] pt-[max(1.25rem,env(safe-area-inset-top))] transition-opacity duration-500 sm:px-8 sm:pb-[calc(2rem+var(--selo))] sm:pt-8 md:px-10 md:pt-10 lg:pb-10 ${
+        className={`pointer-events-none absolute inset-0 flex flex-col justify-between px-5 portrait:justify-start pb-[calc(max(1.25rem,env(safe-area-inset-bottom))+var(--selo))] pt-[max(1.25rem,env(safe-area-inset-top))] transition-opacity duration-500 sm:px-8 sm:pb-[calc(2rem+var(--selo))] sm:pt-8 md:px-10 md:pt-10 lg:pb-10 baixa:pb-[calc(0.75rem+var(--selo))] baixa:pt-4 ${
           uiVisivel ? 'opacity-100' : 'opacity-0'
         }`}
       >
@@ -286,9 +289,9 @@ export default function Home() {
         <footer
           ref={rodapeRef}
           data-guia-rodape
-          inert={guiaNaTv ? '' : undefined}
+          inert={rodapeOculto ? '' : undefined}
           className={`flex items-center gap-3 transition-opacity duration-300 sm:gap-4 portrait:mt-auto ${
-            guiaNaTv ? 'opacity-0' : uiVisivel ? 'pointer-events-auto' : ''
+            rodapeOculto ? 'opacity-0' : uiVisivel ? 'pointer-events-auto' : ''
           }`}
         >
           <button
@@ -331,6 +334,7 @@ export default function Home() {
           activeIndex={activeIndex}
           topoLivre={topoLivre}
           tvTela={tvTela}
+          onRodape={setRodapeDoGuia}
           onEntendi={guia.entendi}
           onProximo={guia.proximo}
           onPular={guia.pular}

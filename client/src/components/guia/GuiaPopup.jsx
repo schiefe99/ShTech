@@ -89,11 +89,129 @@ function useAbaixoDaTv(ativo, tvTela, cardRef) {
   return pos
 }
 
-export default function GuiaPopup({ id, characters, activeIndex, tvTela, onEntendi, onProximo, onPular }) {
+// ---------- "robos": procura um LUGAR LIVRE na tela ----------
+// retângulo de um elemento, relativo à caixa do <main>
+function relativo(el, caixa) {
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  if (!r.width || !r.height) return null
+  return { l: r.left - caixa.left, t: r.top - caixa.top, r: r.right - caixa.left, b: r.bottom - caixa.top }
+}
+const bate = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t
+const area = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t))
+const ALTURA_P1_COMPACTA = 210 // estimativa até medir de verdade
+
+/**
+ * "robos": o cartão NUNCA cobre o texto, o campo "Seu nome", o rodapé,
+ * o cabeçalho nem o selo da Netlify. Em vez de uma posição fixa por
+ * breakpoint (que batia no campo de nome em 5 de 6 telas testadas),
+ * testa lugares em ordem e fica com o 1º que estiver livre:
+ *   1. embaixo à esquerda, logo acima das setas ← →
+ *   2. embaixo, à DIREITA da coluna de texto (desktop)
+ *   3. logo ABAIXO do texto (celular em pé)
+ *   4. à direita do texto, na altura dele
+ * Nenhum cabe? Tenta de novo com o cartão COMPACTO (robôs numa linha só).
+ * Tela muito baixa (iPhone SE)? Pede para a Home esconder as setas ← →
+ * (onRodape) e usa o espaço delas: no celular o texto já diz "deslize".
+ */
+function useLugarLivre(ativo, cardRef, onRodape) {
+  const [pos, setPos] = useState(null)
+  const medidas = useRef({ cheia: 0, compacta: 0, compacto: false })
+
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    const pai = card?.offsetParent
+    if (!ativo || !pai) return setPos(null)
+
+    const calcular = () => {
+      const caixa = pai.getBoundingClientRect()
+      const W = caixa.width
+      const H = caixa.height
+      const m = medidas.current
+      // guarda a altura REAL de cada versão (cheia/compacta) quando ela está na tela
+      if (m.compacto) m.compacta = card.offsetHeight
+      else m.cheia = card.offsetHeight
+
+      const texto = relativo(document.querySelector('[data-guia-evitar]'), caixa)
+      const rodape = relativo(document.querySelector('[data-guia-rodape]'), caixa)
+      const cabeca = relativo(pai.querySelector('header'), caixa)
+      // selo "Powered by Netlify": canto de baixo à direita (fora do React)
+      const selo = document.documentElement.classList.contains('com-selo') ? { l: W - 210, t: H - 64, r: W, b: H } : null
+      const obstaculos = [texto, rodape, cabeca, selo].filter(Boolean)
+      const semRodape = [texto, cabeca, selo].filter(Boolean)
+
+      // base máxima: acima das setas (ou até a base delas, se escondidas)
+      let piso = (rodape ? rodape.t : H) - 12
+      const teto = (cabeca ? cabeca.b : 0) + 12
+      const larg = Math.min(384, W - MARGEM * 2)
+      const direita = texto ? texto.r + 24 : W
+      const largDireita = Math.min(384, W - direita - MARGEM)
+
+      const lugares = (h) =>
+        [
+          { x: MARGEM, y: piso - h, w: larg },
+          texto && { x: direita, y: piso - h, w: largDireita },
+          texto && { x: MARGEM, y: texto.b + 12, w: larg },
+          texto && { x: direita, y: Math.max(teto, texto.t), w: largDireita },
+        ].filter((c) => c && c.w >= 280)
+      const caixaDe = (c, h) => ({ l: c.x, t: c.y, r: c.x + c.w, b: c.y + h })
+      const cabe = (c, h, obs = obstaculos) => c.y >= teto && c.y + h <= H - MARGEM && !obs.some((o) => bate(caixaDe(c, h), o))
+
+      const hCheia = m.cheia || card.offsetHeight
+      let escolha = lugares(hCheia).find((c) => cabe(c, hCheia))
+      let compacto = false
+      let escondeRodape = false
+      if (!escolha) {
+        compacto = true
+        const h = m.compacta || ALTURA_P1_COMPACTA
+        escolha = lugares(h).find((c) => cabe(c, h))
+        if (!escolha && rodape) {
+          // tela baixa: usa o espaço das setas (a Home as esconde)
+          piso = Math.min(rodape.b, H - MARGEM)
+          escolha = lugares(h).find((c) => cabe(c, h, semRodape))
+          escondeRodape = !!escolha
+        }
+        escolha ??=
+          // último recurso: o lugar que cobre MENOS (o texto pesa 3×)
+          lugares(h)
+            .map((c) => {
+              const r = caixaDe(c, h)
+              const custo = obstaculos.reduce((s, o) => s + area(r, o) * (o === texto ? 3 : 1), 0)
+              return { ...c, y: Math.max(teto, Math.min(c.y, H - MARGEM - h)), custo }
+            })
+            .sort((a, b) => a.custo - b.custo)[0]
+      }
+      m.compacto = compacto
+      // só esconde o rodapé se precisar; e não volta a mostrar enquanto
+      // o pop-up estiver aberto (evita pisca-pisca ao medir de novo)
+      if (escondeRodape) m.escondeRodape = true
+      onRodape?.(!!m.escondeRodape)
+      setPos({ left: escolha.x, top: escolha.y, largura: escolha.w, compacto })
+    }
+
+    calcular()
+    const ro = new ResizeObserver(calcular)
+    ro.observe(card)
+    ro.observe(pai)
+    // o texto do robô "digita" e o campo de nome aparece depois: observa também
+    const texto = document.querySelector('[data-guia-evitar]')
+    if (texto) ro.observe(texto)
+    return () => {
+      ro.disconnect()
+      onRodape?.(false) // pop-up fechou: as setas voltam
+    }
+  }, [ativo, cardRef, onRodape])
+  return pos
+}
+
+export default function GuiaPopup({ id, characters, activeIndex, tvTela, onEntendi, onProximo, onPular, onRodape }) {
   const cardRef = useRef(null)
   const naTv = id === 'tocar-tv'
   const pos = useAbaixoDaTv(naTv, tvTela, cardRef)
-  const compacto = naTv && pos?.compacto
+  const lugar = useLugarLivre(id === 'robos', cardRef, onRodape)
+  const compacto = naTv ? pos?.compacto : lugar?.compacto
+  const calculado = naTv ? pos : lugar
+  const tvCompacto = naTv && compacto // cartão de UMA linha (só no "tocar-tv")
 
   // Esc fecha como "Entendi" (teclado)
   useEffect(() => {
@@ -112,15 +230,13 @@ export default function GuiaPopup({ id, characters, activeIndex, tvTela, onEnten
       aria-labelledby={`guia-${id}`}
       ref={cardRef}
       className={`tv-rise pointer-events-auto absolute z-30 ${
-        naTv && pos
+        calculado
           ? '' // posição calculada (style abaixo)
-          : // "robos" (e o tocar-tv antes do 3D medir): trilho do rodapé,
-            // acima das setas ← → e do selo da Netlify
-            `inset-x-4 bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+var(--selo)+3.75rem)] sm:inset-x-auto sm:left-8 sm:w-[24rem] md:left-10 lg:bottom-[5.75rem] ${
-              naTv ? 'invisible' : ''
-            }`
+          : // antes de medir: fica invisível no trilho do rodapé, só para
+            // o navegador calcular a altura do cartão
+            'invisible inset-x-4 bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+var(--selo)+3.75rem)] sm:inset-x-auto sm:left-8 sm:w-[24rem] md:left-10'
       }`}
-      style={naTv && pos ? { left: pos.left, top: pos.top, width: pos.largura } : undefined}
+      style={calculado ? { left: calculado.left, top: calculado.top, width: calculado.largura } : undefined}
     >
       {naTv && pos && (
         // seta ↑ sempre no x da TV (mesmo se o cartão encostou na borda)
@@ -135,10 +251,16 @@ export default function GuiaPopup({ id, characters, activeIndex, tvTela, onEnten
 
       <div
         className={`guia-card ${
-          naTv ? (compacto ? 'flex items-center justify-between gap-3 rounded-2xl py-2.5 pl-4 pr-2.5' : 'rounded-3xl p-4') : 'rounded-3xl p-5'
+          naTv
+            ? tvCompacto
+              ? 'flex items-center justify-between gap-3 rounded-2xl py-2.5 pl-4 pr-2.5'
+              : 'rounded-3xl p-4'
+            : compacto
+              ? 'rounded-2xl p-4'
+              : 'rounded-3xl p-5'
         }`}
       >
-        {!compacto && (
+        {!tvCompacto && (
           <p className="font-mono text-xs text-[var(--fib-claro-21)]">
             {passo} de {ORDEM.length}
           </p>
@@ -153,17 +275,18 @@ export default function GuiaPopup({ id, characters, activeIndex, tvTela, onEnten
               São {characters.length}, em fila. {TOQUE ? 'Deslize para o lado' : 'Use as setas ← →'} para trocar de robô.
             </p>
             {/* a "disposição": a fila dos robôs, com o que está na tela em destaque */}
-            <ol className="mt-3 grid grid-cols-2 gap-1.5">
+            {/* compacto (pouco espaço): os 4 numa linha, só o nome */}
+            <ol className={`mt-3 grid gap-1.5 ${compacto ? 'grid-cols-4' : 'grid-cols-2'}`}>
               {characters.map((c, i) => (
                 <li
                   key={c.id}
                   aria-current={i === activeIndex ? 'true' : undefined}
-                  className={`rounded-xl px-2.5 py-2 text-xs leading-tight transition ${
+                  className={`rounded-xl px-2.5 py-2 text-xs leading-tight transition ${compacto ? 'text-center' : ''} ${
                     i === activeIndex ? 'bg-[var(--fib-fundo)] text-[var(--fib-texto)]' : 'bg-white/10 text-[var(--fib-claro-13)]'
                   }`}
                 >
                   <span className="block font-semibold">{c.name}</span>
-                  <span className="block opacity-80">{c.role}</span>
+                  {!compacto && <span className="block opacity-80">{c.role}</span>}
                 </li>
               ))}
             </ol>
@@ -181,7 +304,7 @@ export default function GuiaPopup({ id, characters, activeIndex, tvTela, onEnten
           </>
         )}
 
-        <div className={`flex items-center ${compacto ? 'shrink-0' : 'mt-4'} ${ultimo ? 'justify-end' : 'justify-between'}`}>
+        <div className={`flex items-center ${tvCompacto ? 'shrink-0' : compacto ? 'mt-3' : 'mt-4'} ${ultimo ? 'justify-end' : 'justify-between'}`}>
           {/* no último passo "Pular" não faz sentido: "Entendi" já encerra */}
           {!ultimo && (
             <button onClick={onPular} className="-ml-2 rounded-full px-2 py-2 text-sm text-[var(--fib-claro-21)] hover:text-white">

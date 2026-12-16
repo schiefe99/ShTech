@@ -17,6 +17,12 @@
   --font-display: "Bricolage Grotesque Variable", "Instrument Sans Variable", ui-sans-serif, sans-serif;
 }
 
+/* baixa: tela DEITADA e BAIXA (celular deitado, ~390px de altura).
+   Os breakpoints normais (sm, md...) olham só a LARGURA: um celular
+   deitado tem largura de tablet, mas altura de quase nada. Uso:
+   className="text-5xl baixa:text-3xl" */
+@custom-variant baixa (@media (orientation: landscape) and (max-height: 500px));
+
 @layer base {
   /* todo título do site usa a fonte de display (intro, nome do robô,
      pop-ups do guia, canais da TV, página de serviço e admin) */
