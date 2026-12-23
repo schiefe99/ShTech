@@ -1,6 +1,11 @@
+# Quem pode ler o site. Tudo liberado, menos o painel /admin.
+#
+# IMPORTANTE: NAO bloquear /api/. As paginas dos robos (/servico/...)
+# buscam os textos em /api/characters; se o Google nao puder ler a API,
+# ele ve a pagina vazia ("carregando") e recusa a indexacao.
+# (A API so devolve dados publicos; o que e do admin exige login.)
 User-agent: *
 Allow: /
 Disallow: /admin
-Disallow: /api/
 
 Sitemap: https://shtechbr.com.br/sitemap.xml
