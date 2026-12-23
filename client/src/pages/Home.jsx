@@ -9,6 +9,7 @@ import TvOverlay from '../components/tv/TvOverlay'
 import { useCharacters } from '../hooks/useCharacters'
 import { useSwipe } from '../hooks/useSwipe'
 import { mod } from '../utils/helpers'
+import { PAGINAS, SITE } from '../data/seo'
 
 /**
  * HOME — roda de robôs + conversa + "entrar na TV".
@@ -100,6 +101,18 @@ export default function Home() {
     if (tvId && tvId !== tvAnterior.current) registrar('tv:aberta', { robo: tvId })
     if (!tvId && tvAnterior.current) registrar('tv:fechada', { robo: tvAnterior.current })
     tvAnterior.current = tvId
+  }, [tvId])
+
+  // SEO no navegador: entrar/sair da TV não recarrega a página, então o
+  // título da aba, a descrição e o canônico são trocados aqui (os mesmos
+  // textos que o build grava no HTML de cada /servico/<id>: data/seo.js)
+  useEffect(() => {
+    const rota = tvId ? `/servico/${tvId}` : '/'
+    const pagina = PAGINAS[rota] ?? PAGINAS['/']
+    document.title = pagina.titulo
+    document.querySelector('meta[name="description"]')?.setAttribute('content', pagina.descricao)
+    const canonico = document.querySelector('link[rel="canonical"]')
+    if (canonico) canonico.href = SITE + (PAGINAS[rota] ? rota : '/')
   }, [tvId])
 
   // celular: a roda ACOMPANHA o dedo enquanto ele arrasta (drag, em
